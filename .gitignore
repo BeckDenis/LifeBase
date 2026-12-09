@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+node_modules/
+__pycache__/
+.venv/
+private/
+CLAUDE.local.md
