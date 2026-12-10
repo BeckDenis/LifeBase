@@ -151,6 +151,7 @@ The assistant acts through the same API under a separate account (`role = assist
 - Secrets are used only by the backend. Web, Android and iOS clients contain no keys; mobile signing keys are stored outside the repository.
 - User names, addresses, domains, Telegram IDs and access lists come from configuration or user profiles, not code.
 - Security does not rely on closed source: no default passwords, server parameters come from configuration.
+- Secret settings are `SecretStr` (hidden in logs and output). With `APP_ENV=production` the server refuses to start unless `SECRET_KEY` (32+ characters), the Google client and an `https://` `PUBLIC_URL` are set; the error names the missing settings, never their values. Empty values in `.env` mean "not set".
 - Leaks are prevented by automated checks: the gitleaks pre-commit hook (blocks the commit), GitHub secret scanning and push protection. A secret that reached a commit is considered compromised and must be rotated; removing it from history is not enough.
 
 **Data**
@@ -209,7 +210,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    3. One error format with codes; a test that every endpoint requires authentication unless listed as public. *(done)*
    4. UUID primary keys as the project convention; `users`, `user_identities` and `allowed_emails` tables and migration. *(done)*
    5. Script to create the first admin, add an allowed email and disable a user (`scripts/manage_users.py`). *(done; revoking the sessions of a disabled user is added in step 7 together with the sessions table)*
-   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`.
+   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`, `PUBLIC_URL`. *(settings done; the author creates the Google client locally)*
    7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. Disabling a user revokes their sessions. The `invite` mode is completed in stage 6, when invites exist.
    8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection.
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests.

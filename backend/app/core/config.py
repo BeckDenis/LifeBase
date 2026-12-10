@@ -6,9 +6,9 @@ The code holds no secrets or addresses: only safe defaults for local development
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -29,6 +29,49 @@ class Settings(BaseSettings):
     app_env: Literal["development", "test", "production"] = "development"
     # Database URL in SQLAlchemy format. Switching to PostgreSQL changes only this value.
     database_url: str = "sqlite:///data/lifebase.db"
+
+    # Address where users open the site. Sign-in redirect URLs are built from it.
+    public_url: str = "http://localhost:8000"
+    # Signs the session tokens. Secret; required in production (at least 32 characters).
+    secret_key: SecretStr | None = None
+    # Who can sign up: "allowlist" (emails added by scripts/manage_users.py),
+    # "invite" (only with an invite) or "open" (anyone with a Google account).
+    registration_mode: Literal["allowlist", "invite", "open"] = "allowlist"
+    # OAuth client from Google Cloud (Google Auth Platform -> Clients). Required in production.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+
+    @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
+    @classmethod
+    def _empty_means_unset(cls, value: object) -> object:
+        """An empty line in .env (KEY=) means "not set", not an empty secret."""
+        return None if value == "" else value
+
+    @field_validator("public_url")
+    @classmethod
+    def _strip_trailing_slash(cls, value: str) -> str:
+        return value.rstrip("/")
+
+    @model_validator(mode="after")
+    def _require_production_settings(self) -> Self:
+        """Refuse to start in production with missing or weak security settings.
+
+        Only the names of the problems are reported, never the values.
+        """
+        if self.app_env != "production":
+            return self
+        problems = []
+        if self.secret_key is None or len(self.secret_key.get_secret_value()) < 32:
+            problems.append("SECRET_KEY (at least 32 characters)")
+        if not self.google_client_id:
+            problems.append("GOOGLE_CLIENT_ID")
+        if self.google_client_secret is None:
+            problems.append("GOOGLE_CLIENT_SECRET")
+        if not self.public_url.startswith("https://"):
+            problems.append("PUBLIC_URL (must start with https://)")
+        if problems:
+            raise ValueError("Production settings missing or invalid: " + ", ".join(problems))
+        return self
 
     @field_validator("database_url")
     @classmethod
