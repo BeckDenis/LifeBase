@@ -137,6 +137,8 @@ The assistant acts through the same API under a separate account (`role = assist
 - Before publishing, the repository history is checked for secrets and personal data.
 
 ## Git and GitHub: branches, pull requests, merging
+- The repository is public on GitHub. Enabled: secret scanning, push protection, Dependabot alerts and security updates, automatic deletion of merged branches.
+- `main` is protected by GitHub (also for the owner): changes only through a PR, the 4 CI checks must pass, no force pushes or deletion. Required checks are matched by job name: when a job in `ci.yml` is renamed, added or removed, update the branch protection (`gh api -X PUT repos/<owner>/<repo>/branches/main/protection`) in the same PR, otherwise every PR waits forever for the old check.
 - `main` changes only through pull requests; never commit or push to `main` directly.
 - Each task or step gets its own branch: `feat/...` (new functionality), `fix/...` (bug fix), `chore/...` (infrastructure, settings), `docs/...` (documentation).
 - Claude creates the branch, commits, pushes the branch and opens the PR (`gh pr create`) after checking that tests pass and the changes contain no secrets or personal data.
