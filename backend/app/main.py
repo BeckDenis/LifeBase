@@ -4,18 +4,34 @@ Run locally (from the repository root):
     .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir backend --reload
 """
 
-from fastapi import FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 
 from app.core.config import get_settings
+from app.core.errors import AUTH_ERROR_RESPONSES, COMMON_ERROR_RESPONSES, register_error_handlers
+from app.core.security import require_auth
 from app.routers import health
 
 API_V1_PREFIX = "/api/v1"
+
+# Secure by default: endpoints require a signed-in user unless their router is listed here.
+# Adding a router to this list is a security decision; tests list the public paths too.
+PUBLIC_ROUTERS: list[APIRouter] = [health.router]
+PROTECTED_ROUTERS: list[APIRouter] = []
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version="0.1.0")
-    app.include_router(health.router, prefix=API_V1_PREFIX)
+    register_error_handlers(app)
+    for router in PUBLIC_ROUTERS:
+        app.include_router(router, prefix=API_V1_PREFIX, responses=COMMON_ERROR_RESPONSES)
+    for router in PROTECTED_ROUTERS:
+        app.include_router(
+            router,
+            prefix=API_V1_PREFIX,
+            dependencies=[Depends(require_auth)],
+            responses={**COMMON_ERROR_RESPONSES, **AUTH_ERROR_RESPONSES},
+        )
     return app
 
 

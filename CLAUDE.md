@@ -53,7 +53,8 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - Every personal table has `user_id`; shared data is reached through membership (for example `watchlist_members`).
 - Primary keys are UUIDs, so clients can create records offline; personal and shared tables have `updated_at`.
 - The backend is stateless: sessions, rate-limit counters and similar state live in the database, never in process memory, so several instances can run side by side.
-- Errors have one format with a machine-readable code. Every endpoint requires authentication unless it is explicitly listed as public; a test enforces this.
+- Errors have one format: `{"error": {"code": "...", "details": [...]}}`. Codes are listed in `ErrorCode` (`backend/app/schemas/errors.py`); code raises `ApiError(status, ErrorCode.X)`, and `backend/app/core/errors.py` converts every error (including validation and unexpected ones) to this format. Validation details carry only the location and type of a problem, never the submitted values; unexpected errors reveal nothing about internals. A new code is added to `ErrorCode` and to the clients' translations.
+- Every endpoint requires authentication unless its router is in `PUBLIC_ROUTERS` (`backend/app/main.py`); new routers go to `PROTECTED_ROUTERS`. `backend/tests/test_access.py` checks through the OpenAPI schema and real requests that only the endpoints in its `PUBLIC_ENDPOINTS` list are reachable without sign-in; making an endpoint public is a security decision agreed with the author.
 
 **Ready for mobile apps.** The website is built first and completely; native apps come after it. While building the website:
 - All logic stays in the API: no server-rendered pages and no web-only endpoints, so an app can do everything the website does.
@@ -205,7 +206,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 3. **Authentication and users (Google sign-in).**
    1. Test coverage in CI (Backlog). *(done)*
    2. Type checking with mypy (Backlog). *(done)*
-   3. One error format with codes; a test that every endpoint requires authentication unless listed as public.
+   3. One error format with codes; a test that every endpoint requires authentication unless listed as public. *(done)*
    4. UUID primary keys as the project convention; `users`, `user_identities` and `allowed_emails` tables and migration.
    5. Script to create the first admin, add an allowed email and disable a user (revoking all sessions).
    6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`.
