@@ -4,7 +4,11 @@ import { ErrorCode } from '@/api/generated'
 import { Button } from '@/components/ui/button'
 import { FullScreen } from './FullScreen'
 import { LanguageSwitcher } from './LanguageSwitcher'
-import { GOOGLE_SIGN_IN_URL, useCurrentUserQuery } from './session'
+import {
+  GOOGLE_SIGN_IN_URL,
+  SIGN_IN_ERROR_PARAM,
+  useCurrentUserQuery,
+} from './session'
 
 function isErrorCode(value: string): value is ErrorCode {
   return (Object.values(ErrorCode) as string[]).includes(value)
@@ -19,7 +23,7 @@ export function WelcomePage() {
     return <Navigate to="/" replace />
   }
   // After a failed sign-in Google's callback sends the browser back with a code.
-  const code = params.get('sign_in_error')
+  const code = params.get(SIGN_IN_ERROR_PARAM)
   const problem =
     code === null
       ? null

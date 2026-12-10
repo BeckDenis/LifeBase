@@ -141,6 +141,14 @@ describe('the session gate', () => {
     ).toHaveAttribute('href', '/api/v1/auth/google/start')
   })
 
+  it('shows why Google sign-in failed after the redirect home', async () => {
+    fakeApi(null)
+    renderRoute('/?sign_in_error=registration_closed&other=x')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      i18n.t('errors.registration_closed'),
+    )
+  })
+
   it('sends new users to onboarding', async () => {
     fakeApi(demoUser({ onboarding_completed_at: null }))
     renderRoute('/')

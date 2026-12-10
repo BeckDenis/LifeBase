@@ -1,11 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import { Navigate, Outlet } from 'react-router'
+import { Navigate, Outlet, useSearchParams } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/i18n/errors'
 import { ThemeSync } from '@/theme/ThemeSync'
 import { FullScreen } from './FullScreen'
 import { PendingDeletionPage } from './PendingDeletionPage'
-import { isNotSignedIn, useCurrentUserQuery } from './session'
+import {
+  isNotSignedIn,
+  SIGN_IN_ERROR_PARAM,
+  useCurrentUserQuery,
+} from './session'
 
 /**
  * Pages of the portal are for signed-in users who finished the first-visit setup.
@@ -15,6 +19,7 @@ import { isNotSignedIn, useCurrentUserQuery } from './session'
 export function SessionGate() {
   const { t } = useTranslation()
   const { data: user, error, isPending, refetch } = useCurrentUserQuery()
+  const [searchParams] = useSearchParams()
 
   if (isPending) {
     return (
@@ -27,7 +32,12 @@ export function SessionGate() {
   }
   if (!user) {
     if (isNotSignedIn(error)) {
-      return <Navigate to="/welcome" replace />
+      // Keep the reason a failed Google sign-in sent back, so the welcome screen shows it.
+      const signInError = searchParams.get(SIGN_IN_ERROR_PARAM)
+      const search = signInError
+        ? `?${new URLSearchParams({ [SIGN_IN_ERROR_PARAM]: signInError }).toString()}`
+        : ''
+      return <Navigate to={`/welcome${search}`} replace />
     }
     return (
       <FullScreen>

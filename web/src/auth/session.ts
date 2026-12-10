@@ -8,6 +8,9 @@ import {
 import { ApiError } from '@/api/http'
 
 /** Address that starts Google sign-in: a full page navigation, not an API call. */
+/** Query parameter the backend adds when Google sign-in fails (the error code). */
+export const SIGN_IN_ERROR_PARAM = 'sign_in_error'
+
 export const GOOGLE_SIGN_IN_URL = '/api/v1/auth/google/start'
 
 /** The signed-in user's profile; fails with 401 for visitors. */
