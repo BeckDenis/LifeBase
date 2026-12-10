@@ -83,7 +83,7 @@ LifeBase/
   android/         # later
   ios/             # later
   seed/            # demo data
-  docs/            # architecture, decisions, diagrams
+  docs/            # architecture, product vision, decisions, diagrams
   scripts/         # user creation, backup, restore, import, dev helpers
   private/         # real data for import, excluded from Git
 ```
@@ -182,8 +182,9 @@ The assistant acts through the same API under a separate account (`role = assist
 ## Sessions and context
 Knowledge lives in the repository, not in a chat. Every decision that should outlive the current session goes into this file, `docs/ARCHITECTURE.md` or the Backlog.
 - **One Claude Code session per roadmap stage.** Within a stage, keep working in the same session and let the app compact the context automatically when it fills up. At a stage boundary, start a new session instead of carrying a long, repeatedly compacted history.
-- **At the start of a session:** read this file and `docs/ARCHITECTURE.md`; switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands.
+- **At the start of a session:** read this file, `docs/ARCHITECTURE.md` and `docs/PRODUCT.md`; switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands.
 - **Before starting a stage, review the whole roadmap, not only the current stage:** stage order and dependencies between stages, gaps (security, privacy, two languages, tests, deployment, documentation, readiness for mobile apps), outdated items and due Backlog items. Propose corrections to the author first; only after they are agreed (and written here), propose a plan of small steps for the stage, starting with any due Backlog items. Do not start work before the author agrees.
+- **The author takes part in product decisions.** `docs/PRODUCT.md` holds the product vision, the author's decisions and open questions. As part of every roadmap review, Claude reviews it: adds questions the coming stages raise (who uses it, how, what matters, what may change later), explains for each what it affects, and asks the author the ones due by the coming stage. Claude never silently assumes a product decision: when a technical choice depends on an unrecorded answer, Claude asks first. Answers are recorded in `docs/PRODUCT.md` (and CLAUDE.md, ARCHITECTURE.md or the roadmap if they change) in the same PR.
 - **At the end of a stage:** make sure every decision and agreement from the session is written down here, in `docs/ARCHITECTURE.md` or in the Backlog; mark the stage as done in the roadmap; then suggest the author start a new session for the next stage.
 
 ## Roadmap
