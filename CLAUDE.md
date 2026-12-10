@@ -245,21 +245,25 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    3. Choose a VPS and a domain (compare current prices; the server region is decided here, weighing data localization laws in the users' countries and network blocking of hosting providers in those countries, checked from there); DNS. *(done; OVHcloud VPS-1 in Europe, Ubuntu 26.04 LTS; domain at Cloudflare Registrar, DNS only, not proxied)*
    4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates. *(done; Docker installed; steps in `docs/SERVER.md`, config files in `deploy/server/`)*
    5. First release and the release process: migrations run as a separate step before the backend starts (never by several instances at once); where images are built (on the server or in GitHub Actions) and whether to deploy automatically after a merge are decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions). *(done; images built by GitHub Actions and pushed to GitHub Container Registry; deployment started by hand with `scripts/deploy.py`, so the server key stays off GitHub; a systemd timer runs `purge-deleted`)*
-   6. Production domain in the Google OAuth client (the OAuth app stays in Testing until step 6.9); the privacy policy names where data is stored and which services receive it (hosting, backup storage). *(done; backup storage is added to the policy in step 7)*
+   6. Production domain in the Google OAuth client (the OAuth app stays in Testing until step 6.10); the privacy policy names where data is stored and which services receive it (hosting, backup storage). *(done; backup storage is added to the policy in step 7)*
    7. Encrypted off-server backups with a stated retention period (a deleted account stays in old backups until they expire; the privacy policy says so and names the backup storage) and a tested restore. *(done; restic to a Cloudflare R2 bucket, daily, about three months; restore tested on the live server; `docs/SERVER.md`, section 10)*
    8. Monitoring: external `/health` check with alerts, alerts when a scheduled job (backup, `purge-deleted`) did not run, log rotation; Dependabot for Docker images. *(done; Healthchecks.io heartbeats with Telegram alerts; `docs/SERVER.md`, section 11)*
 6. **Watchlist.** The real deployment moves to the `invite` registration mode at the end of this stage.
-   1. Nickname: `users.username` (generated for existing users by the migration), availability check, change limit; onboarding (first screen) and profile on the web.
-   2. Watchlists and members: tables, API (create, rename, delete, members with name, nickname, avatar and role, leave, remove, transfer ownership), the owner's account purge passes the watchlist on, per-user limits from settings, tests that non-members have no access.
-   3. Rate limiting (Backlog): counters in the database, for sign-in, uploads, invites and search.
-   4. Invites: create, revoke, accept; one-time, expiring, stored as hashes; a signed-out visitor keeps the invite through Google sign-in; the `invite` mode signs up a new person; the invite shows the inviter's nickname; accepting enables the watchlist section.
-   5. Titles, genres (fixed TMDB list in both languages, filled by a migration), labels and ratings tables, migration, demo data in `seed/`.
-   6. API: entries with filters and pagination, create, edit, delete, labels, ratings visible to members with the average; a test that ratings are per user.
-   7. TMDB: API key (author), search in the user's language, caching of localized data, posters loaded by the browser from TMDB (allowed in the CSP), required TMDB attribution, TMDB named in the privacy policy.
-   8. Web: watchlists, the empty section screen (create a watchlist or ask for an invite), members, the invite page, entries, filters, add via search, status changes, ratings, labels.
-   9. Opening sign-up by invitation: the full privacy policy (reviewed by the author), the privacy contact mailbox (author), the Google OAuth app out of Testing with brand verification (author, step-by-step instructions; check whether local development needs a separate Google project), the server switched to `invite`, a release.
-   10. Import of the author's real data from `private/` directly to the server.
-   11. Documentation: `docs/ARCHITECTURE.md`, both READMEs, this file.
+   1. Nickname: `users.username` (generated for existing users by the migration), availability check, change limit; onboarding (first screen) and profile on the web. *(done)*
+   2. Subdomains: the bare domain becomes the author's own site, every project (LifeBase, its later demo, future projects) gets a subdomain on the same server; no extra domains or servers.
+      1. A separate public `infra` repository: one shared Caddy for the whole server (HTTPS for every subdomain, routing by host name) and the server-wide setup moved from `deploy/server/` and `docs/SERVER.md` (SSH, firewall, updates, Docker, logs). What belongs to LifeBase's data stays here: its backups, restore, account purge and site check.
+      2. LifeBase as one project behind the shared Caddy: its own Caddy stops publishing ports 80/443 (a local override keeps the standalone HTTPS rehearsal); session cookies get the `__Host-` prefix, which needs the path `/`, so sibling subdomains cannot set them (everyone signs in again once).
+      3. Moving the server (agreed with the author first): DNS record and the Google OAuth redirect URL for the LifeBase subdomain (author), `PUBLIC_URL`, the shared Caddy, monitoring; the bare domain redirects to LifeBase until the author's site is ready.
+   3. Watchlists and members: tables, API (create, rename, delete, members with name, nickname, avatar and role, leave, remove, transfer ownership), the owner's account purge passes the watchlist on, per-user limits from settings, tests that non-members have no access.
+   4. Rate limiting (Backlog): counters in the database, for sign-in, uploads, invites and search.
+   5. Invites: create, revoke, accept; one-time, expiring, stored as hashes; a signed-out visitor keeps the invite through Google sign-in; the `invite` mode signs up a new person; the invite shows the inviter's nickname; accepting enables the watchlist section.
+   6. Titles, genres (fixed TMDB list in both languages, filled by a migration), labels and ratings tables, migration, demo data in `seed/`.
+   7. API: entries with filters and pagination, create, edit, delete, labels, ratings visible to members with the average; a test that ratings are per user.
+   8. TMDB: API key (author), search in the user's language, caching of localized data, posters loaded by the browser from TMDB (allowed in the CSP), required TMDB attribution, TMDB named in the privacy policy.
+   9. Web: watchlists, the empty section screen (create a watchlist or ask for an invite), members, the invite page, entries, filters, add via search, status changes, ratings, labels.
+   10. Opening sign-up by invitation: the full privacy policy (reviewed by the author), the privacy contact mailbox (author), the Google OAuth app out of Testing with brand verification (author, step-by-step instructions; check whether local development needs a separate Google project), the server switched to `invite`, a release.
+   11. Import of the author's real data from `private/` directly to the server.
+   12. Documentation: `docs/ARCHITECTURE.md`, both READMEs, this file.
 7. **Workouts.**
    1. Decide how time zones define a workout's date.
    2. Program: tables, sample program in `seed/`, `GET/PUT /program`, program page.
@@ -276,7 +280,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 10. Decision on native apps, then the Android app.
 11. Native iOS app.
 12. New sections.
-13. Portfolio showcase: README with screenshots, demo version (needs a demo sign-in mode), architecture diagram.
+13. Portfolio showcase: README with screenshots, demo version on its own subdomain with made-up data (needs a demo sign-in mode), architecture diagram.
 
 ## Backlog (technical debt and deferred improvements)
 Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
