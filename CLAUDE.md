@@ -13,7 +13,7 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - **Natural-language assistant.** Commands like "mark the last 5 days as sick" go through the same API, with confirmation of bulk actions and a log.
 
 ## Sections
-- **Watchlist:** movies, series, cartoons, anime. A user creates watchlists and can invite other people into them. Entry status is shared within a watchlist, ratings are per user, with genres and TMDB search.
+- **Watchlist:** movies, series, cartoons, anime. A user creates watchlists and can invite other people into them. Entry status is shared within a watchlist; ratings are per user and visible to the other members; entries have genres from a fixed list and the watchlist's own labels; titles are found through TMDB search.
 - **Workouts:** training program, actual sets (reps, weight) editable after the fact, body weight, reasons for missed workouts, calendar, charts and statistics, automatic plan shift after a break. Personal data.
 - **Later:** notes, to-dos and other sections.
 
@@ -100,20 +100,23 @@ LifeBase/
 ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. People's names are not in the code; the UI uses `users.display_name`.
 
 **Common**
-- `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, theme (system / light / dark), onboarding_completed_at (null until the first-visit setup is done), default_avatar (code of a default picture, plain text so codes can be added without migrations), avatar_token (random name of the uploaded picture; it is part of the picture's public address and changes with every upload; an uploaded and a default avatar are never set together; never the provider's photo), deletion_scheduled_at (when a requested account deletion is carried out; null if none), created_at, updated_at. No passwords.
+- `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, theme (system / light / dark), onboarding_completed_at (null until the first-visit setup is done), default_avatar (code of a default picture, plain text so codes can be added without migrations), avatar_token (random name of the uploaded picture; it is part of the picture's public address and changes with every upload; an uploaded and a default avatar are never set together; never the provider's photo), deletion_scheduled_at (when a requested account deletion is carried out; null if none), username (unique nickname shown to other people next to the display name: Latin letters, digits and underscores, 3-30 characters, unique ignoring case; generated for existing users, chosen in onboarding, changed at most once per `USERNAME_CHANGE_DAYS` (30) days), username_changed_at, created_at, updated_at. No passwords. Other users see only display_name, username and avatar, never the email.
 - `user_sections`: user_id, section (watchlist / workouts), created_at. One row per enabled section; a new user has none (nothing is imposed, sections are chosen in onboarding or later). Changing the list updates `users.updated_at`.
 - `allowed_emails`: email, created_at. Used when the registration mode is `allowlist`.
 - `user_identities`: id, user_id, provider (google / telegram), subject (the provider's user ID), created_at. Unique (provider, subject) and (user_id, provider): one account per provider per user. Deleted together with the user.
 - `auth_sessions`: id, user_id, refresh_token_hash, previous_refresh_token_hash (detects reuse of a replaced token), client (web / mobile), created_at, expires_at, revoked_at
 
 **Watchlist** (shared by invitation, ratings are separate)
-- `watchlists`: id, owner_id, name, created_at, updated_at
-- `watchlist_members`: watchlist_id, user_id, role (owner / editor / viewer), created_at
+- `watchlists`: id, owner_id, name, created_at, updated_at. When the owner's account is purged, the watchlist passes to its longest-standing member; with no other members it is deleted.
+- `watchlist_members`: watchlist_id, user_id, role (owner / member), created_at. The owner manages the watchlist and its people (rename, delete, invite, remove, transfer ownership); members add, edit and delete entries and labels and rate; anyone may leave. A `viewer` role may be added later.
 - `watchlist_invites`: id, watchlist_id, token_hash, created_by, expires_at, used_by, used_at. One-time and expiring. In the `invite` registration mode, a valid invite also lets a new person sign up.
-- `titles`: id, watchlist_id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_url, created_at
-- `genres`: id, name_en, name_ru, color
+- `titles`: id, watchlist_id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_path (TMDB image path; the client picks the size and loads it from TMDB), created_at, updated_at
+- `genres`: id, tmdb_id, name_en, name_ru. A fixed reference list (TMDB genres), filled by a migration; users cannot create genres.
 - `title_genres`: title_id, genre_id
-- `title_ratings`: title_id, user_id, rating (1-10)
+- `watchlist_labels`: id, watchlist_id, name, color, created_at. The watchlist's own labels, visible only to its members, not translated.
+- `title_labels`: title_id, label_id
+- `title_ratings`: title_id, user_id, rating (1-10), updated_at. Visible to all members of the watchlist (own rating, average, everyone's ratings).
+- Per-user limits come from settings (watchlists per owner, entries per watchlist, members, open invites, labels); exceeding one returns an error code.
 
 **Workouts** (personal)
 The program is stored in the database, not in code. `seed/` contains a sample program.
@@ -127,9 +130,9 @@ The program is stored in the database, not in code. `seed/` contains a sample pr
 
 ## API
 All paths are under `/api/v1`.
-- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `POST /auth/me/deletion` (schedules deletion of the account and all personal data after a grace period; confirmed by typing the email in the body, never in the URL), `DELETE /auth/me/deletion` (cancels it), `PUT/DELETE /auth/me/avatar` (upload or remove the avatar picture), `GET /avatars/{token}` (public: the picture by its unguessable address)
-- Watchlists and sharing: `GET/POST /watchlists`, `PATCH/DELETE /watchlists/{id}`, `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}`, `POST /watchlists/{id}/invites`, `POST /invites/{token}/accept`
-- Watchlist entries: `GET/POST /titles` (filtered by `watchlist_id`), `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
+- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `GET /auth/username-availability?username=`, `POST /auth/me/deletion` (schedules deletion of the account and all personal data after a grace period; confirmed by typing the email in the body, never in the URL), `DELETE /auth/me/deletion` (cancels it), `PUT/DELETE /auth/me/avatar` (upload or remove the avatar picture), `GET /avatars/{token}` (public: the picture by its unguessable address)
+- Watchlists and sharing: `GET/POST /watchlists`, `PATCH/DELETE /watchlists/{id}`, `PUT /watchlists/{id}/owner` (transfer ownership), `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}` (remove a member or leave), `GET/POST /watchlists/{id}/invites`, `DELETE /watchlists/{id}/invites/{invite_id}`, `GET /invites/{token}` (preview for a signed-in user: watchlist name, inviter), `POST /invites/{token}/accept`. No invite endpoint is public: a signed-out visitor signs in first and the invite survives the sign-in.
+- Watchlist entries: `GET/POST /titles` (filtered by `watchlist_id`), `PATCH/DELETE /titles/{id}`, `PUT/DELETE /titles/{id}/rating`, `GET /genres`, `GET/POST /watchlists/{id}/labels`, `PATCH/DELETE /labels/{id}`, `GET /media/search?q=`
 - Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
 - Bulk operations: `POST /sessions/bulk-status` (mark a period in one request)
 - Statistics: `GET /stats/workouts?from=&to=`
@@ -242,17 +245,21 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    3. Choose a VPS and a domain (compare current prices; the server region is decided here, weighing data localization laws in the users' countries and network blocking of hosting providers in those countries, checked from there); DNS. *(done; OVHcloud VPS-1 in Europe, Ubuntu 26.04 LTS; domain at Cloudflare Registrar, DNS only, not proxied)*
    4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates. *(done; Docker installed; steps in `docs/SERVER.md`, config files in `deploy/server/`)*
    5. First release and the release process: migrations run as a separate step before the backend starts (never by several instances at once); where images are built (on the server or in GitHub Actions) and whether to deploy automatically after a merge are decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions). *(done; images built by GitHub Actions and pushed to GitHub Container Registry; deployment started by hand with `scripts/deploy.py`, so the server key stays off GitHub; a systemd timer runs `purge-deleted`)*
-   6. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog); the privacy policy names where data is stored and which services receive it (hosting, backup storage). *(done; backup storage is added to the policy in step 7)*
+   6. Production domain in the Google OAuth client (the OAuth app stays in Testing until step 6.9); the privacy policy names where data is stored and which services receive it (hosting, backup storage). *(done; backup storage is added to the policy in step 7)*
    7. Encrypted off-server backups with a stated retention period (a deleted account stays in old backups until they expire; the privacy policy says so and names the backup storage) and a tested restore. *(done; restic to a Cloudflare R2 bucket, daily, about three months; restore tested on the live server; `docs/SERVER.md`, section 10)*
    8. Monitoring: external `/health` check with alerts, alerts when a scheduled job (backup, `purge-deleted`) did not run, log rotation; Dependabot for Docker images. *(done; Healthchecks.io heartbeats with Telegram alerts; `docs/SERVER.md`, section 11)*
-6. **Watchlist.**
-   1. Watchlists and members: tables, API, a test that non-members have no access.
-   2. Invites: create, accept (also signs up a new person in the `invite` mode), expiry, revoke a member.
-   3. Titles, genres (names in both languages) and ratings tables, migration, demo data in `seed/`.
-   4. API: entries with filters and pagination, create, edit, delete, rate; a test that ratings are per user.
-   5. TMDB: API key (author), search, caching of localized data, required TMDB attribution.
-   6. Web: watchlists, invites, entries, filters, add via search, status changes, ratings.
-   7. Import of the author's real data from `private/` directly to the server.
+6. **Watchlist.** The real deployment moves to the `invite` registration mode at the end of this stage.
+   1. Nickname: `users.username` (generated for existing users by the migration), availability check, change limit; onboarding (first screen) and profile on the web.
+   2. Watchlists and members: tables, API (create, rename, delete, members with name, nickname, avatar and role, leave, remove, transfer ownership), the owner's account purge passes the watchlist on, per-user limits from settings, tests that non-members have no access.
+   3. Rate limiting (Backlog): counters in the database, for sign-in, uploads, invites and search.
+   4. Invites: create, revoke, accept; one-time, expiring, stored as hashes; a signed-out visitor keeps the invite through Google sign-in; the `invite` mode signs up a new person; the invite shows the inviter's nickname; accepting enables the watchlist section.
+   5. Titles, genres (fixed TMDB list in both languages, filled by a migration), labels and ratings tables, migration, demo data in `seed/`.
+   6. API: entries with filters and pagination, create, edit, delete, labels, ratings visible to members with the average; a test that ratings are per user.
+   7. TMDB: API key (author), search in the user's language, caching of localized data, posters loaded by the browser from TMDB (allowed in the CSP), required TMDB attribution, TMDB named in the privacy policy.
+   8. Web: watchlists, the empty section screen (create a watchlist or ask for an invite), members, the invite page, entries, filters, add via search, status changes, ratings, labels.
+   9. Opening sign-up by invitation: the full privacy policy (reviewed by the author), the privacy contact mailbox (author), the Google OAuth app out of Testing with brand verification (author, step-by-step instructions; check whether local development needs a separate Google project), the server switched to `invite`, a release.
+   10. Import of the author's real data from `private/` directly to the server.
+   11. Documentation: `docs/ARCHITECTURE.md`, both READMEs, this file.
 7. **Workouts.**
    1. Decide how time zones define a workout's date.
    2. Program: tables, sample program in `seed/`, `GET/PUT /program`, program page.
@@ -265,7 +272,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    1. Manifest, icons, service worker.
    2. Offline scope: from "the app opens" to "sets can be logged offline" (decided at the start of the stage).
    3. Install check on Android; decide how to check on iOS (the author has no Apple devices).
-9. Assistant: Telegram bot, Telegram sign-in (Backlog), MCP connector, operation log, assistant service token.
+9. Assistant: Telegram bot, Telegram sign-in (Backlog), MCP connector, operation log, assistant service token. Check the TMDB terms (they forbid machine-learning use of their data) before the assistant handles TMDB data; set a spending limit for the Claude API.
 10. Decision on native apps, then the Android app.
 11. Native iOS app.
 12. New sections.
@@ -274,16 +281,13 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 ## Backlog (technical debt and deferred improvements)
 Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
 - **Telegram sign-in.** Telegram supports OpenID Connect, so it reuses the Google sign-in code. Telegram does not provide an email, so it works as "link Telegram to an existing user" from the profile, stored in `user_identities`. Check whether the bot's registered origins allow local development. Trigger: stage 9 (assistant), when the Telegram bot exists.
-- **Full privacy policy and Google OAuth verification.** Replace the basic policy with a complete one (reviewed by the author) and move the Google OAuth app out of Testing. Trigger: when the author decides to open the portal beyond test users.
 - **Object storage for files.** Switch the file storage layer (step 4.8) from the server directory to an S3-compatible bucket (for example Cloudflare R2; compare current free tiers). Trigger: several backend instances, the server disk running short, or product files (exercise animations) too heavy for the repository.
 - **Default avatar illustrations.** Replace the temporary default avatar pictures with the author's own illustrations (the author holds the rights to publish them), keeping the codes. Trigger: when the illustrations are ready, or with the design pass.
-- **Public profile.** A profile page other users can open by its link (or a nickname) or when they share a group; what it shows is decided with the author. Avatar animation, frames and labels come later too. Trigger: stage 6 (watchlist members) or when the author asks.
+- **Public profile page.** A profile page other users can open by the nickname or from a shared watchlist; what it shows is decided with the author. Avatar animation, frames and labels come later too. Trigger: when the author asks.
 - **Admin panel in the web app.** Users, allow-list and disabling a user through admin-only API endpoints instead of `scripts/manage_users.py`. Trigger: when the script is no longer enough.
 - **Load testing.** Verify the "thousands of users" design goal with a load test of the main endpoints. Trigger: after the website and deployment are done.
 - **Achievements.** Achievements shown in the user's profile. Trigger: after the main sections are done.
 - **Welcome screen ideas.** Cards of the available sections, a landing page with screenshots. Trigger: the design pass or stage 13 (portfolio showcase).
-- **Section onboarding.** Each section gets its own short setup when the user starts using it (for example height and weight for workouts), instead of growing the first-visit onboarding (at most three screens). Trigger: stages 6 and 7.
+- **Section onboarding.** Each section gets its own short setup when the user starts using it (for example height and weight for workouts), instead of growing the first-visit onboarding (at most three screens). The watchlist section has none (an empty screen offers to create a watchlist). Trigger: stage 7.
 - **Design pass.** Work out the portal's own visual style with the author (colors, fonts, shapes, icons, section look) and apply it through the theme variables in `web/src/index.css` and the components in `web/src/components/ui/`. Until then the site uses a neutral shadcn/ui look. Trigger: when the author decides, preferably before the portfolio showcase.
-- **Rate limiting.** Limit request rates in the backend (counters in the database, so several instances share them), starting with sign-in and uploads. Trigger: before switching the real deployment to the `invite` or `open` registration mode, or stage 6 if invites make sign-up reachable earlier.
-- **Privacy contact email.** A separate mailbox for privacy questions, set as the `VITE_PRIVACY_CONTACT_EMAIL` repository variable (the policy says no contact is set until then), followed by a release. Trigger: when the author creates the mailbox, at the latest before opening the portal beyond test users.
 - **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.
