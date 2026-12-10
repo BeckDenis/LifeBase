@@ -59,7 +59,7 @@ flowchart LR
 - **API versioning** from day one, with an up-to-date OpenAPI schema for generating clients.
 - **Sign-in with Google** (OpenID Connect), no own passwords; httpOnly cookies for the web, access and refresh tokens for mobile clients.
 - **Ready to scale:** a stateless backend, UUID keys (records can be created offline), indexes and pagination, a path to PostgreSQL.
-- **Simple operations:** one VPS, Docker Compose, Caddy for HTTPS.
+- **Simple operations:** one VPS, Docker Compose, Caddy for HTTPS; the project lives on a subdomain behind the server's shared Caddy ([infra](https://github.com/Pcinnabon/infra)).
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -182,9 +182,9 @@ To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOG
 
 ### Running with Docker
 
-The same setup as on the server, on your machine: Caddy (HTTPS and the website), the backend and SQLite in a Docker volume. Needs Docker Desktop.
+The same setup as on the server, on your machine: an HTTPS front in place of the server's shared Caddy, LifeBase's Caddy (the website), the backend and SQLite in a Docker volume. Needs Docker Desktop.
 
-1. Create `.env.docker` in the repository root (excluded from Git) with the values from `.env.example`, and set `APP_ENV=production`, `PUBLIC_URL=https://localhost`, `CADDY_HSTS_MAX_AGE=0`, plus `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+1. Create `.env.docker` in the repository root (excluded from Git) with the values from `.env.example`, and set `APP_ENV=production`, `PUBLIC_URL=https://localhost`, `CADDY_HSTS_MAX_AGE=0`, `COMPOSE_FILE=docker-compose.yml;deploy/compose.https.yml` (adds the HTTPS front), plus `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 2. Add `https://localhost/api/v1/auth/google/callback` to the redirect URIs of the Google client.
 3. Start, create yourself as admin, open https://localhost:
 
@@ -202,7 +202,7 @@ Caddy issues its own certificate for `localhost`, so the browser warns about it 
 ```
 backend/    API, models, migrations, tests, Dockerfile
 web/        web app (PWA)
-deploy/     Caddy configuration, the web image and the server setup (docs/SERVER.md)
+deploy/     Caddy configuration, the web image, Compose overrides and LifeBase's server jobs (docs/OPERATIONS.md)
 android/    Android app (later)
 ios/        iOS app (later)
 seed/       demo data

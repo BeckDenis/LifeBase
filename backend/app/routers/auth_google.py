@@ -9,7 +9,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 
 import httpx2
-from fastapi import APIRouter, Cookie, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from pydantic import SecretStr
 from sqlalchemy.orm import Session
@@ -18,7 +18,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.core.http import get_http_client
-from app.core.security import set_session_cookies
+from app.core.security import delete_cookie, read_cookie, set_cookie, set_session_cookies
 from app.models import ClientType, Provider
 from app.schemas.errors import ErrorCode, ErrorResponse
 from app.services import google_oidc
@@ -31,7 +31,6 @@ router = APIRouter(prefix="/auth/google", tags=["auth"])
 
 # Holds state, nonce and the PKCE verifier between start and callback.
 FLOW_COOKIE = "google_sign_in"
-_FLOW_COOKIE_PATH = "/api/v1/auth/google"
 # Where the browser lands after signing in: the web app.
 AFTER_SIGN_IN_PATH = "/"
 
@@ -45,7 +44,7 @@ def _configured(settings: Settings) -> tuple[str, SecretStr, SecretStr] | None:
 def _back_to_site(settings: Settings, error: ErrorCode | None = None) -> RedirectResponse:
     query = f"?{urlencode({'sign_in_error': error.value})}" if error else ""
     response = RedirectResponse(settings.public_url + AFTER_SIGN_IN_PATH + query, status_code=302)
-    response.delete_cookie(FLOW_COOKIE, path=_FLOW_COOKIE_PATH)
+    delete_cookie(response, FLOW_COOKIE, settings)
     return response
 
 
@@ -64,16 +63,9 @@ def start(settings: Annotated[Settings, Depends(get_settings)]) -> RedirectRespo
     client_id, _client_secret, secret_key = config
     request = google_oidc.start(client_id, settings.public_url, secret_key)
     response = RedirectResponse(request.url, status_code=302)
-    response.set_cookie(
-        FLOW_COOKIE,
-        request.flow_cookie,
-        max_age=int(google_oidc.FLOW_TTL.total_seconds()),
-        path=_FLOW_COOKIE_PATH,
-        secure=settings.public_url.startswith("https://"),
-        httponly=True,
-        # Lax: the cookie comes back on Google's top-level redirect to the callback.
-        samesite="lax",
-    )
+    max_age = int(google_oidc.FLOW_TTL.total_seconds())
+    # Lax: the cookie comes back on Google's top-level redirect to the callback.
+    set_cookie(response, FLOW_COOKIE, request.flow_cookie, max_age, settings)
     return response
 
 
@@ -84,13 +76,13 @@ def start(settings: Annotated[Settings, Depends(get_settings)]) -> RedirectRespo
     status_code=302,
 )
 def callback(
+    http_request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[Session, Depends(get_db)],
     http: Annotated[httpx2.Client, Depends(get_http_client)],
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
-    flow_cookie: Annotated[str | None, Cookie(alias=FLOW_COOKIE)] = None,
 ) -> RedirectResponse:
     """Google sends the browser back here. Signs the user in and returns them to the site.
 
@@ -113,7 +105,7 @@ def callback(
             http,
             code=code,
             state=state,
-            flow_cookie=flow_cookie,
+            flow_cookie=read_cookie(http_request, FLOW_COOKIE),
             client_id=client_id,
             client_secret=client_secret,
             public_url=settings.public_url,

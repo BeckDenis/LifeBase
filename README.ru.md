@@ -59,7 +59,7 @@ flowchart LR
 - **Версионирование API** с первого дня, актуальная OpenAPI-схема, по которой можно генерировать клиенты.
 - **Вход через Google** (OpenID Connect), без собственных паролей; httpOnly cookie для веба, access- и refresh-токены для мобильных клиентов.
 - **Готовность к росту:** бэкенд без состояния, ключи UUID (записи можно создавать офлайн), индексы и постраничная выдача, путь на PostgreSQL.
-- **Простая эксплуатация:** один VPS, Docker Compose, Caddy для HTTPS.
+- **Простая эксплуатация:** один VPS, Docker Compose, Caddy для HTTPS; проект живёт на поддомене за общим Caddy сервера ([infra](https://github.com/Pcinnabon/infra)).
 
 Подробности (на английском): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -182,9 +182,9 @@ npm --prefix web run dev  # во втором терминале
 
 ### Запуск в Docker
 
-Та же схема, что на сервере, но у вас на компьютере: Caddy (HTTPS и сайт), бэкенд и SQLite в томе Docker. Нужен Docker Desktop.
+Та же схема, что на сервере, но у вас на компьютере: HTTPS-вход вместо общего Caddy сервера, Caddy самого LifeBase (сайт), бэкенд и SQLite в томе Docker. Нужен Docker Desktop.
 
-1. Создайте в корне репозитория `.env.docker` (не попадает в Git) со значениями из `.env.example` и задайте `APP_ENV=production`, `PUBLIC_URL=https://localhost`, `CADDY_HSTS_MAX_AGE=0`, а также `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`.
+1. Создайте в корне репозитория `.env.docker` (не попадает в Git) со значениями из `.env.example` и задайте `APP_ENV=production`, `PUBLIC_URL=https://localhost`, `CADDY_HSTS_MAX_AGE=0`, `COMPOSE_FILE=docker-compose.yml;deploy/compose.https.yml` (добавляет HTTPS-вход), а также `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`.
 2. Добавьте `https://localhost/api/v1/auth/google/callback` в адреса возврата клиента Google.
 3. Запустите, создайте себя администратором, откройте https://localhost:
 
@@ -202,7 +202,7 @@ Caddy выпускает собственный сертификат для `loc
 ```
 backend/    API, модели, миграции, тесты, Dockerfile
 web/        веб-приложение (PWA)
-deploy/     настройки Caddy, образ сайта и настройка сервера (docs/SERVER.md)
+deploy/     настройки Caddy, образ сайта, дополнения Compose и задачи LifeBase на сервере (docs/OPERATIONS.md)
 android/    приложение Android (позже)
 ios/        приложение iOS (позже)
 seed/       демонстрационные данные

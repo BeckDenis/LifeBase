@@ -1,12 +1,16 @@
-# LifeBase on one machine: Caddy (HTTPS, website) -> backend -> SQLite in a volume.
+# LifeBase on one machine: Caddy (website, /api) -> backend -> SQLite in a volume.
+# Nothing is published: a front proxy with HTTPS reaches Caddy on port 80. On the server
+# that is the shared Caddy of the infra repository (deploy/compose.edge.yml connects us
+# to it); locally deploy/compose.https.yml adds one at https://localhost.
 #
 # Settings come from an env file next to this one (default .env; another one with
 # --env-file). Every backend setting is listed below explicitly, so nothing from the
 # file reaches a container unless it is named here.
 # Locally the images are built from the sources (PowerShell, repository root):
 #   docker compose --env-file .env.docker up --build -d
+# (.env.docker sets COMPOSE_FILE to add deploy/compose.https.yml; see README.md).
 # On the server they are downloaded from ghcr.io (LIFEBASE_*_IMAGE and LIFEBASE_TAG),
-# never built; scripts/deploy.py does that. See README.md and docs/SERVER.md.
+# never built; scripts/deploy.py does that. See README.md and docs/OPERATIONS.md.
 
 x-logging: &logging
   # Docker keeps at most 3 x 10 MB of logs per container.
@@ -66,16 +70,10 @@ services:
         VITE_PRIVACY_CONTACT_EMAIL: ${VITE_PRIVACY_CONTACT_EMAIL:-}
     image: ${LIFEBASE_WEB_IMAGE:-lifebase-web}:${LIFEBASE_TAG:-latest}
     environment:
-      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL}
       CADDY_HSTS_MAX_AGE: ${CADDY_HSTS_MAX_AGE:-31536000}
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      # Certificates and Caddy state survive restarts (no repeated certificate requests).
-      - caddy_data:/data
-      - caddy_config:/config
+    # Not published: only the front proxy reaches it (see the top of this file).
+    expose:
+      - "80"
     depends_on:
       backend:
         condition: service_healthy
@@ -85,5 +83,3 @@ services:
 volumes:
   # Database and uploaded files: the one volume that backups must cover.
   data:
-  caddy_data:
-  caddy_config:

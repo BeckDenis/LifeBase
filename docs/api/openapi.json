@@ -157,22 +157,6 @@
               ],
               "title": "Error"
             }
-          },
-          {
-            "name": "google_sign_in",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Google Sign In"
-            }
           }
         ],
         "responses": {
@@ -210,24 +194,6 @@
         "summary": "Refresh",
         "description": "New tokens for a valid refresh token. The old refresh token stops working.\n\nWeb: tokens arrive in cookies. Mobile: tokens are in the response body.",
         "operationId": "refresh_session",
-        "parameters": [
-          {
-            "name": "refresh_token",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Refresh Token"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -307,24 +273,6 @@
         "summary": "Logout",
         "description": "End the session and remove the cookies. Always succeeds, even if already ended.",
         "operationId": "sign_out",
-        "parameters": [
-          {
-            "name": "refresh_token",
-            "in": "cookie",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Refresh Token"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -1525,6 +1473,7 @@
     "securitySchemes": {
       "APIKeyCookie": {
         "type": "apiKey",
+        "description": "Set by the server after sign-in; named __Host-access_token over HTTPS.",
         "in": "cookie",
         "name": "access_token"
       },

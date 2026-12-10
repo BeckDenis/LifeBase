@@ -136,7 +136,7 @@ def request_my_deletion(
     except EmailMismatchError:
         raise ApiError(400, ErrorCode.EMAIL_MISMATCH) from None
     db.commit()
-    clear_session_cookies(response)
+    clear_session_cookies(response, settings)
     return DeletionScheduled(deletion_scheduled_at=scheduled_at)
 
 

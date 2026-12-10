@@ -7,14 +7,19 @@ the request body. Cookie requests pass the CSRF check (app/core/csrf.py).
 
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import AUTH_ERROR_RESPONSES, error_response
-from app.core.security import REFRESH_TOKEN_COOKIE, clear_session_cookies, set_session_cookies
+from app.core.security import (
+    REFRESH_TOKEN_COOKIE,
+    clear_session_cookies,
+    read_cookie,
+    set_session_cookies,
+)
 from app.models import ClientType
 from app.schemas.auth import RefreshRequest, SessionResponse
 from app.schemas.errors import ErrorCode
@@ -24,13 +29,13 @@ from app.services.auth_sessions import InvalidTokenError
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _refresh_token(body: RefreshRequest | None, cookie: str | None) -> str | None:
-    return body.refresh_token if body is not None else cookie
+def _refresh_token(body: RefreshRequest | None, request: Request) -> str | None:
+    return body.refresh_token if body is not None else read_cookie(request, REFRESH_TOKEN_COOKIE)
 
 
-def _not_authenticated() -> JSONResponse:
+def _not_authenticated(settings: Settings) -> JSONResponse:
     response = error_response(401, ErrorCode.NOT_AUTHENTICATED)
-    clear_session_cookies(response)
+    clear_session_cookies(response, settings)
     return response
 
 
@@ -44,22 +49,22 @@ def refresh(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[Session, Depends(get_db)],
+    request: Request,
     body: RefreshRequest | None = None,
-    cookie: Annotated[str | None, Cookie(alias=REFRESH_TOKEN_COOKIE)] = None,
 ) -> SessionResponse | JSONResponse:
     """New tokens for a valid refresh token. The old refresh token stops working.
 
     Web: tokens arrive in cookies. Mobile: tokens are in the response body.
     """
-    token = _refresh_token(body, cookie)
+    token = _refresh_token(body, request)
     if not token or settings.secret_key is None:
-        return _not_authenticated()
+        return _not_authenticated(settings)
     try:
         refreshed = auth_sessions.refresh(db, token, settings.secret_key)
     except InvalidTokenError:
         # Keeps a revocation caused by a reused (stolen) token.
         db.commit()
-        return _not_authenticated()
+        return _not_authenticated(settings)
     db.commit()
 
     tokens = refreshed.tokens
@@ -76,15 +81,16 @@ def refresh(
 
 @router.post("/logout", operation_id="sign_out", status_code=204)
 def logout(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[Session, Depends(get_db)],
     body: RefreshRequest | None = None,
-    cookie: Annotated[str | None, Cookie(alias=REFRESH_TOKEN_COOKIE)] = None,
 ) -> Response:
     """End the session and remove the cookies. Always succeeds, even if already ended."""
-    token = _refresh_token(body, cookie)
+    token = _refresh_token(body, request)
     if token:
         auth_sessions.revoke(db, token)
         db.commit()
     response = Response(status_code=204)
-    clear_session_cookies(response)
+    clear_session_cookies(response, settings)
     return response

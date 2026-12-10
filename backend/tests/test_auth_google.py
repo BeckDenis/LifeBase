@@ -190,8 +190,7 @@ def test_allowed_email_signs_up_and_is_signed_in(
     for cookie in (access, refresh):
         assert "HttpOnly" in cookie and "SameSite=lax" in cookie
         assert "Secure" not in cookie  # http://localhost in development
-    assert "Path=/api;" in access or access.endswith("Path=/api")
-    assert "Path=/api/v1/auth" in refresh
+        assert "Path=/;" in cookie or cookie.endswith("Path=/")
 
     me = client.get("/api/v1/auth/me").json()
     assert me["email"] == EMAIL and me["display_name"] == "Demo User" and me["role"] == "user"

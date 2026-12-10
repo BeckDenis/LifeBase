@@ -41,6 +41,26 @@ def test_remote_script_records_the_tag_and_never_builds() -> None:
     assert "--build" not in script.replace("--no-build", "")
 
 
+def test_server_joins_the_shared_caddy() -> None:
+    script = deploy.remote_script("sha-0123456789ab")
+
+    assert "docker compose -f docker-compose.yml -f compose.edge.yml " in script
+    assert all(local.is_file() for local in deploy.COMPOSE_FILES)
+
+
+def test_both_compose_files_are_copied(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeRun()
+    monkeypatch.setattr(deploy.subprocess, "run", fake)
+
+    deploy.main(["--host", "ubuntu@203.0.113.10", "--tag", "sha-0123456789ab"])
+
+    targets = [command[-1] for command in fake.commands if command[0] == "scp"]
+    assert targets == [
+        "ubuntu@203.0.113.10:lifebase/docker-compose.yml",
+        "ubuntu@203.0.113.10:lifebase/compose.edge.yml",
+    ]
+
+
 @pytest.mark.parametrize("tag", ["latest", "sha-0123", "sha-0123456789ab && reboot", ""])
 def test_remote_script_rejects_unexpected_tags(tag: str) -> None:
     with pytest.raises(ValueError):
@@ -87,7 +107,7 @@ def test_every_ssh_and_scp_call_never_prompts(monkeypatch: pytest.MonkeyPatch) -
     code = deploy.main(["--host", "ubuntu@203.0.113.10", "--tag", "sha-0123456789ab"])
 
     assert code == 0
-    assert [command[0] for command in fake.commands] == ["ssh", "ssh", "scp", "ssh"]
+    assert [command[0] for command in fake.commands] == ["ssh", "ssh", "scp", "scp", "ssh"]
     for command in fake.commands:
         assert "BatchMode=yes" in command
         assert "ConnectTimeout=15" in command

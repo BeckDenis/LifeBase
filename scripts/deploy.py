@@ -1,9 +1,11 @@
 """Deploy a release of LifeBase to the server.
 
 The images are built by GitHub Actions (.github/workflows/release.yml) and tagged
-sha-<12 characters of the commit>. This script copies docker-compose.yml to the server,
+sha-<12 characters of the commit>. This script copies the Compose files to the server,
 records the tag in release.env, downloads the images and restarts the containers
 (migrations run first, in the one-shot migrate service). It never builds on the server.
+The website container joins the server's shared Caddy (the infra repository) through
+deploy/compose.edge.yml; that Caddy must be running, because it creates the network.
 
 Run from the repository root (Windows PowerShell), with the server key in ssh-agent:
     .\\.venv\\Scripts\\python.exe scripts\\deploy.py --host ubuntu@<server>
@@ -24,7 +26,11 @@ from collections.abc import Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
+# Local file -> name on the server, in the order Compose merges them.
+COMPOSE_FILES = {
+    REPO_ROOT / "docker-compose.yml": "docker-compose.yml",
+    REPO_ROOT / "deploy" / "compose.edge.yml": "compose.edge.yml",
+}
 REMOTE_DIR = "lifebase"  # in the deploy user's home directory
 TAG_PATTERN = re.compile(r"^sha-[0-9a-f]{12}$")
 # No prompts (unknown host key, passphrase): fail instead, and give up on a dead address.
@@ -48,7 +54,8 @@ def remote_script(tag: str) -> str:
     """Shell commands run on the server for one release."""
     if not TAG_PATTERN.fullmatch(tag):
         raise ValueError(f"not a release tag: {tag!r}")
-    compose = "docker compose --env-file .env --env-file release.env"
+    files = " ".join(f"-f {name}" for name in COMPOSE_FILES.values())
+    compose = f"docker compose {files} --env-file .env --env-file release.env"
     return " && ".join(
         [
             "set -e",
@@ -97,16 +104,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     print(f"Deploying {tag} to {args.host}")
 
     subprocess.run(["ssh", *SSH_OPTIONS, args.host, f"mkdir -p ~/{REMOTE_DIR}"], check=True)
-    subprocess.run(
-        [
-            "scp",
-            "-q",
-            *SSH_OPTIONS,
-            str(COMPOSE_FILE),
-            f"{args.host}:{REMOTE_DIR}/docker-compose.yml",
-        ],
-        check=True,
-    )
+    for local, name in COMPOSE_FILES.items():
+        subprocess.run(
+            ["scp", "-q", *SSH_OPTIONS, str(local), f"{args.host}:{REMOTE_DIR}/{name}"],
+            check=True,
+        )
     subprocess.run(["ssh", *SSH_OPTIONS, args.host, remote_script(tag)], check=True)
     print(f"Deployed {tag}")
     return 0
