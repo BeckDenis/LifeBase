@@ -196,7 +196,7 @@ Knowledge lives in the repository, not in a chat. Every decision that should out
 - **One Claude Code session per roadmap stage.** Within a stage, keep working in the same session and let the app compact the context automatically when it fills up. At a stage boundary, start a new session instead of carrying a long, repeatedly compacted history.
 - **At the start of a session:** read this file, `docs/ARCHITECTURE.md` and `private/product-notes.md` (if present); switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands.
 - **Before starting a stage, review the whole roadmap, not only the current stage:** stage order and dependencies between stages, gaps (security, privacy, two languages, tests, deployment, documentation, readiness for mobile apps), outdated items and due Backlog items. Propose corrections to the author first; only after they are agreed (and written here), propose a plan of small steps for the stage, starting with any due Backlog items. Do not start work before the author agrees.
-- **The author takes part in product decisions.** Product questions and the author's answers live in a local file, `private/product-notes.md` (excluded from Git). As part of every roadmap review, Claude reads it, adds the questions the coming stages raise and asks the author the ones due by the coming stage. A question is asked only if its answer changes a technical decision or the plan; for each, Claude states what changes under each likely answer. No questions for completeness. Claude never silently assumes a product decision: when a technical choice depends on an unrecorded answer, Claude asks first. The resulting decisions (impersonal, without personal details) go into `docs/ARCHITECTURE.md`, this file or the roadmap.
+- **The author takes part in product decisions.** Product questions and the author's answers live in a local file, `private/product-notes.md` (excluded from Git). As part of every roadmap review, Claude reads it, adds the questions the coming stages raise and asks the author the ones due by the coming stage. Claude asks early and generously: before a stage or step, every question whose answer could change a technical decision, the plan or cause rework later; for each, Claude states what changes under each likely answer. Questions are asked one at a time, each with a few ready answers and a free-text option. Claude never silently assumes a product decision: when a technical choice depends on an unrecorded answer, Claude asks first. The resulting decisions (impersonal, without personal details) go into `docs/ARCHITECTURE.md`, this file or the roadmap.
 - **At the end of a stage:** make sure every decision and agreement from the session is written down here, in `docs/ARCHITECTURE.md` or in the Backlog; mark the stage as done in the roadmap; then suggest the author start a new session for the next stage.
 
 ## Roadmap
@@ -216,13 +216,14 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests. *(done)*
    10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs. *(done)*
 4. **Website skeleton.**
-   1. Vite + React + TypeScript in `web/`; pinned Node version; ESLint and Prettier as pre-commit hooks.
-   2. Vitest; a `web` CI job (lint, type check, tests, build) with the branch protection updated in the same PR; Dependabot for npm.
-   3. API client generated from OpenAPI; CI checks that it matches the current schema.
-   4. Translations en/ru (library chosen at this step), a key-parity test, browser language before login and profile language after; error codes translated.
-   5. Local development: the Vite dev server proxies `/api` to the backend (same origin, no CORS).
-   6. Mobile-first layout and navigation; UI library chosen at this step.
+   1. Vite + React + TypeScript in `web/`; pinned Node version (current LTS); ESLint and Prettier as pre-commit hooks.
+   2. Vitest with a coverage threshold; a `web` CI job (lint, type check, tests, build) with the branch protection and the CI check count in this file updated in the same PR; Dependabot for npm.
+   3. Local development: the Vite dev server proxies `/api` to the backend (same origin, no CORS); `PUBLIC_URL` points to the dev server. Author's part: add the dev server's callback URL to the Google OAuth client.
+   4. API client generated from OpenAPI; a snapshot of the schema is committed and CI checks that it and the client match the backend. The client refreshes an expired access token automatically, one refresh at a time, and retries the request.
+   5. Translations en/ru (library chosen at this step), a key-parity test, browser language before login and profile language after; error codes translated.
+   6. Mobile-first layout and navigation; UI library and router chosen at this step.
    7. Sign-in, profile (language, display name) and sign-out pages.
+   8. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file.
 5. **Deployment** (spending is agreed with the author in advance).
    1. Choose a VPS and a domain (compare current prices); DNS.
    2. Backend Docker image, web build, Caddy with automatic HTTPS, `docker-compose.yml`.
