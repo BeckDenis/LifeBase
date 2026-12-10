@@ -16,7 +16,7 @@
 - **Дальше:** заметки и другие разделы.
 
 ## Технологический стек
-- **Бэкенд:** Python 3.12+, FastAPI, SQLAlchemy 2, Alembic (миграции), Pydantic.
+- **Бэкенд:** Python 3.14 (минимум 3.12), FastAPI, SQLAlchemy 2, Alembic (миграции), Pydantic, pydantic-settings. Виртуальное окружение `.venv` в корне репозитория. Зависимости с зафиксированными версиями: `backend/requirements.txt` (для работы), `backend/requirements-dev.txt` (плюс тесты).
 - **База данных:** SQLite на старте, код совместим с переходом на PostgreSQL.
 - **Веб:** React + TypeScript + Vite, PWA (устанавливается на экран «Домой» на Android и iOS), mobile-first.
 - **Графики:** Recharts или Chart.js.
