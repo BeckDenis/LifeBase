@@ -35,6 +35,7 @@ A portal for a small group of users: a shared watchlist and personal workout tra
 ## Tech stack
 - **Backend:** Python 3.14 (minimum 3.12), FastAPI, SQLAlchemy 2, Alembic (migrations), Pydantic, pydantic-settings. Virtual environment `.venv` in the repository root. Pinned dependencies: `backend/requirements.txt` (runtime), `backend/requirements-dev.txt` (plus tests and tooling).
 - **Database:** SQLite to start, code kept compatible with PostgreSQL.
+- **Sign-in:** Google via OpenID Connect (no own passwords); Telegram later through the same protocol (see Backlog). The backend issues its own session after the provider confirms the identity.
 - **Web:** React + TypeScript + Vite, PWA (installable to the home screen on Android and iOS), mobile-first, i18n library for translations.
 - **Charts:** Recharts or Chart.js.
 - **Movie data:** TMDB API, cached in our own database.
@@ -46,9 +47,18 @@ A portal for a small group of users: a shared watchlist and personal workout tra
 ## Architecture principles
 - The API is versioned from day one (`/api/v1/...`); the OpenAPI schema is always current and clients are generated from it.
 - API changes stay backward compatible while installed apps exist.
-- Authentication supports web and mobile: httpOnly cookie for the web, short-lived access token and refresh token for mobile.
+- Authentication supports web and mobile: a short-lived access token and a refresh token (only its hash is stored), delivered in httpOnly cookies to the web and in the response body to mobile clients.
 - Dates in ISO 8601 with time zone; units in one system (kg, meters, seconds).
 - Every personal table has `user_id`.
+- Errors have one format with a machine-readable code. Every endpoint requires authentication unless it is explicitly listed as public; a test enforces this.
+
+**Ready for mobile apps.** The website is built first and completely; native apps come after it. While building the website:
+- All logic stays in the API: no server-rendered pages and no web-only endpoints, so an app can do everything the website does.
+- Auth sessions record the client type; mobile sign-in later needs only one new endpoint (exchange a Google token from the native SDK for our session).
+- The OpenAPI schema is kept clean (clear operation names, documented errors), because Kotlin and Swift clients will be generated from it.
+- Personal tables have `updated_at`, so offline sync can be added later.
+- Lists are paginated; responses use ISO dates and codes instead of text.
+- Once the first app is installed, `/api/v1` is never broken.
 
 ## Repository layout
 One repository for all clients.
@@ -82,7 +92,9 @@ LifeBase/
 ISO 8601 dates, weight in kg, time in seconds. People's names are not in the code; the UI uses `users.display_name`.
 
 **Common**
-- `users`: id, username, password_hash, display_name, locale (en / ru), telegram_id (nullable), role (user / assistant), created_at
+- `users`: id, email (unique, the allow-list key), display_name, locale (en / ru), telegram_id (nullable), role (user / assistant), is_active, created_at, updated_at. No passwords.
+- `user_identities`: id, user_id, provider (google / telegram), subject (the provider's user ID), created_at. Unique (provider, subject).
+- `auth_sessions`: id, user_id, refresh_token_hash, client (web / mobile), created_at, expires_at, revoked_at
 
 **Watchlist** (shared by portal users, ratings are separate)
 - `titles`: id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_url, created_at
@@ -102,7 +114,7 @@ The program is stored in the database, not in code. `seed/` contains a sample pr
 
 ## API
 All paths are under `/api/v1`.
-- Auth: `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`
+- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`
 - Watchlist: `GET/POST /titles`, `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
 - Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
 - Bulk operations: `POST /sessions/bulk-status` (mark a period in one request)
@@ -110,6 +122,7 @@ All paths are under `/api/v1`.
 
 ## Assistant
 The assistant acts through the same API under a separate account (`role = assistant`), with no direct database access.
+- The assistant has no Google account: it uses a service token issued by a script (designed in the assistant stage).
 - The assistant token has limited permissions. Actions run on behalf of the calling user; other users' personal data is inaccessible.
 - Bulk and irreversible actions require confirmation; all operations are logged.
 - Connection options: Telegram bot (webhook in FastAPI, allow-list of users from settings, Claude API calls), the portal's MCP server as a Claude connector, Claude Code for bulk edits.
@@ -117,10 +130,10 @@ The assistant acts through the same API under a separate account (`role = assist
 ## Security and privacy
 
 **Authentication and access**
-- Passwords are stored only as hashes (argon2 or bcrypt).
-- Cookies have httpOnly, Secure and SameSite flags. Traffic is protected by HTTPS.
-- No public sign-up: users are created by a script, the password is set at creation.
-- Login attempts are rate-limited.
+- No own passwords: users sign in with Google (OpenID Connect with state, nonce and PKCE). The portal stores no passwords.
+- No public sign-up: a script adds a user by email (the allow-list); a sign-in from any other account is refused. The same script disables a user and revokes all their sessions.
+- Refresh tokens are stored only as hashes, rotate on every refresh and can be revoked.
+- Cookies have httpOnly, Secure and SameSite flags; cookie-authenticated requests are protected against CSRF. Traffic is protected by HTTPS.
 - Personal data is isolated by `user_id`; automated tests verify that other users' data is inaccessible.
 
 **Secrets and configuration**
@@ -134,7 +147,7 @@ The assistant acts through the same API under a separate account (`role = assist
 - Real data lives only in the database on the server. The repository has no databases, dumps, backups, logs or exports of real data.
 - Examples, tests, documentation and screenshots use made-up demo data from `seed/`. Real data for import lives in `private/`, excluded from Git.
 - Backups are encrypted, stored off the server and outside the repository; restore is tested.
-- Before publishing, the repository history is checked for secrets and personal data.
+- The repository is already public, so the history is checked continuously: gitleaks scans the full history in CI, and every change is checked for personal data before commit.
 
 ## Git and GitHub: branches, pull requests, merging
 - The repository is public on GitHub. Enabled: secret scanning, push protection, Dependabot alerts and security updates, automatic deletion of merged branches.
@@ -169,26 +182,70 @@ The assistant acts through the same API under a separate account (`role = assist
 ## Sessions and context
 Knowledge lives in the repository, not in a chat. Every decision that should outlive the current session goes into this file, `docs/ARCHITECTURE.md` or the Backlog.
 - **One Claude Code session per roadmap stage.** Within a stage, keep working in the same session and let the app compact the context automatically when it fills up. At a stage boundary, start a new session instead of carrying a long, repeatedly compacted history.
-- **At the start of a session:** read this file and `docs/ARCHITECTURE.md`; switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands and propose a plan of small steps for the stage, starting with any due Backlog items. Do not start work before the author agrees.
+- **At the start of a session:** read this file and `docs/ARCHITECTURE.md`; switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands.
+- **Before starting a stage, review the whole roadmap, not only the current stage:** stage order and dependencies between stages, gaps (security, privacy, two languages, tests, deployment, documentation, readiness for mobile apps), outdated items and due Backlog items. Propose corrections to the author first; only after they are agreed (and written here), propose a plan of small steps for the stage, starting with any due Backlog items. Do not start work before the author agrees.
 - **At the end of a stage:** make sure every decision and agreement from the session is written down here, in `docs/ARCHITECTURE.md` or in the Backlog; mark the stage as done in the roadmap; then suggest the author start a new session for the next stage.
 
 ## Roadmap
-Stages marked *(done)* are finished; the first unmarked stage is the current one.
+Stages marked *(done)* are finished; the first unmarked stage is the current one. The website (stages 3-8) is built completely before the native apps. Stages after the website are detailed when they come closer. Each sub-step is usually one PR.
+
 1. Development environment: Git, Python, Node, Docker, repository. *(done)*
 2. Backend skeleton: FastAPI, database, migrations, tests, secret scanning, CI. *(done)*
-3. Authentication and users.
-4. Watchlist: backend, web, data import, TMDB.
-5. Workouts: program, entering and editing sets, bulk marks, body weight, charts and statistics.
-6. PWA: install on a phone, check on Android and iOS.
-7. VPS and domain, deployment, HTTPS, backups.
-8. Assistant: Telegram bot and MCP connector.
-9. Native Android app.
-10. Native iOS app.
-11. New sections.
-12. Publication: README with screenshots, demo version, architecture diagram.
+3. **Authentication and users (Google sign-in).**
+   1. Test coverage in CI (Backlog).
+   2. Type checking with mypy (Backlog).
+   3. One error format with codes; a test that every endpoint requires authentication unless listed as public.
+   4. `users` and `user_identities` tables and migration.
+   5. Script to add a user by email and to disable a user (revoking all sessions).
+   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`.
+   7. Google sign-in (`/auth/google/start`, `/auth/google/callback`), own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests.
+   8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection.
+   9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests.
+   10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs.
+4. **Website skeleton.**
+   1. Vite + React + TypeScript in `web/`; pinned Node version; ESLint and Prettier as pre-commit hooks.
+   2. Vitest; a `web` CI job (lint, type check, tests, build) with the branch protection updated in the same PR; Dependabot for npm.
+   3. API client generated from OpenAPI; CI checks that it matches the current schema.
+   4. Translations en/ru (library chosen at this step), a key-parity test, browser language before login and profile language after; error codes translated.
+   5. Local development: the Vite dev server proxies `/api` to the backend (same origin, no CORS).
+   6. Mobile-first layout and navigation; UI library chosen at this step.
+   7. Sign-in, profile (language, display name) and sign-out pages.
+5. **Deployment** (spending is agreed with the author in advance).
+   1. Choose a VPS and a domain (compare current prices); DNS.
+   2. Backend Docker image, web build, Caddy with automatic HTTPS, `docker-compose.yml`.
+   3. Release process with automatic migrations; whether to deploy automatically after a merge is decided here.
+   4. Server hardening: SSH keys only, firewall, automatic security updates.
+   5. Production domain in the Google OAuth client; move the OAuth app out of Testing.
+   6. Encrypted off-server backups and a tested restore.
+   7. Monitoring: external `/health` check with alerts, log rotation; Dependabot for Docker images.
+6. **Watchlist.**
+   1. Titles, genres (names in both languages) and ratings tables, migration, demo data in `seed/`.
+   2. API: list with filters and pagination, create, edit, delete, rate; a test that ratings are per user.
+   3. TMDB: API key (author), search, caching of localized data, required TMDB attribution.
+   4. Web: list, filters, add via search, status changes, ratings.
+   5. Import of the author's real data from `private/` directly to the server.
+7. **Workouts.**
+   1. Decide how time zones define a workout's date.
+   2. Program: tables, sample program in `seed/`, `GET/PUT /program`, program page.
+   3. Sessions and sets: logging, editing after the fact, the 70% rule.
+   4. Missed workouts: bulk status for a period, plan shift after a break, calendar.
+   5. Body weight.
+   6. Statistics and charts (Recharts or Chart.js, chosen at this step).
+   7. Import of the real workout history to the server.
+8. **PWA.**
+   1. Manifest, icons, service worker.
+   2. Offline scope: from "the app opens" to "sets can be logged offline" (decided at the start of the stage).
+   3. Install check on Android; decide how to check on iOS (the author has no Apple devices).
+9. Assistant: Telegram bot, Telegram sign-in (Backlog), MCP connector, operation log, assistant service token.
+10. Decision on native apps, then the Android app.
+11. Native iOS app.
+12. New sections.
+13. Portfolio showcase: README with screenshots, demo version (needs a demo sign-in mode), architecture diagram.
 
 ## Backlog (technical debt and deferred improvements)
 Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
 - **httpx2 for the test client.** Pytest shows `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead`. Check the Starlette/FastAPI docs for the recommended replacement and switch `backend/requirements-dev.txt`. Trigger: before the warning becomes an error (a Starlette/FastAPI major update, or a Dependabot PR that breaks tests), or at the latest before stage 4.
 - **Test coverage.** Add `pytest-cov`, report coverage in CI and fail below a threshold set just under the current value. Trigger: when real business logic appears (stage 3, authentication).
 - **Type checking.** Add mypy or pyright for `backend/app` as a pre-commit hook and CI step, fix the findings. Trigger: stage 3 or when the backend grows beyond the skeleton.
+- **Telegram sign-in.** Telegram supports OpenID Connect, so it reuses the Google sign-in code. Telegram does not provide an email, so it works as "link Telegram to an existing user" from the profile, stored in `user_identities`. Check whether the bot's registered origins allow local development. Trigger: stage 9 (assistant), when the Telegram bot exists.
+- **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.
