@@ -11,6 +11,8 @@ Run from the repository root (Windows PowerShell), with the server key in ssh-ag
 The host can also come from the LIFEBASE_DEPLOY_HOST environment variable. Without
 --tag the commit at the tip of origin/main is deployed; its images must be built.
 Rolling back is deploying an older tag. The previous tag is kept in release.env.previous.
+SSH never asks questions here: an unknown host or a key missing from ssh-agent stops the
+script at once with a hint, instead of waiting for an answer nobody can give.
 """
 
 import argparse
@@ -25,6 +27,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
 REMOTE_DIR = "lifebase"  # in the deploy user's home directory
 TAG_PATTERN = re.compile(r"^sha-[0-9a-f]{12}$")
+# No prompts (unknown host key, passphrase): fail instead, and give up on a dead address.
+SSH_OPTIONS = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
+CONNECTION_HINT = (
+    "Cannot connect to {host} over SSH without questions. Check that:\n"
+    "  - the server key is in ssh-agent: ssh-add $HOME\\.ssh\\lifebase_server\n"
+    "  - the address is the one SSH already knows (see ~/.ssh/known_hosts); for a new\n"
+    "    address connect once by hand to confirm the host key: ssh {host}"
+)
 
 
 def tag_for_commit(commit: str) -> str:
@@ -59,6 +69,11 @@ def run(command: Sequence[str]) -> str:
     return result.stdout.strip()
 
 
+def can_connect(host: str) -> bool:
+    """Whether SSH reaches the host with the agent's key and a known host key."""
+    return subprocess.run(["ssh", *SSH_OPTIONS, host, "true"], check=False).returncode == 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Deploy a LifeBase release to the server.")
     parser.add_argument(
@@ -76,14 +91,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     else:
         run(["git", "-C", str(REPO_ROOT), "fetch", "--quiet", "origin", "main"])
         tag = tag_for_commit(run(["git", "-C", str(REPO_ROOT), "rev-parse", "origin/main"]))
+    if not can_connect(args.host):
+        print(CONNECTION_HINT.format(host=args.host), file=sys.stderr)
+        return 1
     print(f"Deploying {tag} to {args.host}")
 
-    subprocess.run(["ssh", args.host, f"mkdir -p ~/{REMOTE_DIR}"], check=True)
+    subprocess.run(["ssh", *SSH_OPTIONS, args.host, f"mkdir -p ~/{REMOTE_DIR}"], check=True)
     subprocess.run(
-        ["scp", "-q", str(COMPOSE_FILE), f"{args.host}:{REMOTE_DIR}/docker-compose.yml"],
+        [
+            "scp",
+            "-q",
+            *SSH_OPTIONS,
+            str(COMPOSE_FILE),
+            f"{args.host}:{REMOTE_DIR}/docker-compose.yml",
+        ],
         check=True,
     )
-    subprocess.run(["ssh", args.host, remote_script(tag)], check=True)
+    subprocess.run(["ssh", *SSH_OPTIONS, args.host, remote_script(tag)], check=True)
     print(f"Deployed {tag}")
     return 0
 

@@ -1,7 +1,9 @@
 """scripts/deploy.py: release tags and the commands run on the server."""
 
 import importlib.util
+import subprocess
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -50,3 +52,42 @@ def test_main_requires_a_host(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(SystemExit):
         deploy.main(["--tag", "sha-0123456789ab"])
+
+
+class FakeRun:
+    """Records the commands main() runs; `fail_first` makes the first one fail."""
+
+    def __init__(self, *, fail_first: bool = False) -> None:
+        self.commands: list[list[str]] = []
+        self.fail_first = fail_first
+
+    def __call__(self, command: list[str], **_kwargs: Any) -> subprocess.CompletedProcess[str]:
+        self.commands.append(command)
+        failed = self.fail_first and len(self.commands) == 1
+        return subprocess.CompletedProcess(command, 255 if failed else 0, "", "")
+
+
+def test_unreachable_host_stops_with_a_hint(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = FakeRun(fail_first=True)
+    monkeypatch.setattr(deploy.subprocess, "run", fake)
+
+    code = deploy.main(["--host", "ubuntu@203.0.113.10", "--tag", "sha-0123456789ab"])
+
+    assert code == 1
+    assert len(fake.commands) == 1
+    assert "ssh-add" in capsys.readouterr().err
+
+
+def test_every_ssh_and_scp_call_never_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = FakeRun()
+    monkeypatch.setattr(deploy.subprocess, "run", fake)
+
+    code = deploy.main(["--host", "ubuntu@203.0.113.10", "--tag", "sha-0123456789ab"])
+
+    assert code == 0
+    assert [command[0] for command in fake.commands] == ["ssh", "ssh", "scp", "ssh"]
+    for command in fake.commands:
+        assert "BatchMode=yes" in command
+        assert "ConnectTimeout=15" in command
