@@ -66,9 +66,9 @@ flowchart LR
 |---|---|
 | Бэкенд | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, httpx2 |
 | База данных | SQLite (с возможностью перехода на PostgreSQL) |
-| Веб | React, TypeScript, Vite, PWA |
+| Веб | React, TypeScript 7, Vite, PWA |
 | Тесты | pytest с покрытием (pytest-cov), Vitest |
-| Качество кода | pre-commit, ruff, mypy (строгий режим), gitleaks |
+| Качество кода | pre-commit, ruff, mypy (строгий режим), oxlint (с учётом типов), Prettier, gitleaks |
 | Развёртывание | Docker Compose, Caddy |
 | Внешние сервисы | TMDB API, Claude API (ассистент) |
 | Мобильные клиенты | Android, затем iOS (технология выбирается перед началом этапа) |
@@ -102,7 +102,7 @@ flowchart LR
 
 ## Запуск
 
-Нужны [Git](https://git-scm.com/) и [Python 3.14](https://www.python.org/downloads/) (минимум 3.12). Команды для Windows PowerShell, выполняются из корня репозитория; команды для Linux/macOS ниже.
+Нужны [Git](https://git-scm.com/), [Python 3.14](https://www.python.org/downloads/) (минимум 3.12) и [Node.js 26](https://nodejs.org/) (сайт). Команды для Windows PowerShell, выполняются из корня репозитория; команды для Linux/macOS ниже.
 
 ```powershell
 # 1. Получить код
@@ -112,6 +112,7 @@ cd LifeBase
 # 2. Виртуальное окружение и зависимости
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+npm ci --prefix web
 
 # 3. Git-хуки (поиск секретов, линтер, тесты перед push)
 .\.venv\Scripts\python.exe -m pre_commit install
@@ -128,11 +129,15 @@ Copy-Item .env.example .env
 
 # 7. Запустить сервер (остановить: Ctrl+C)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
+
+# 8. Во втором терминале: запустить сайт (остановить: Ctrl+C)
+npm --prefix web run dev
 ```
 
 Затем откройте:
 - http://127.0.0.1:8000/api/v1/health — должен вернуться `{"status":"ok","app":"LifeBase"}`
 - http://127.0.0.1:8000/docs — интерактивная документация API
+- http://localhost:5173 — сайт (сервер разработки)
 
 <details>
 <summary>Linux / macOS</summary>
@@ -141,11 +146,13 @@ Copy-Item .env.example .env
 git clone https://github.com/BeckDenis/LifeBase.git && cd LifeBase
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
+npm ci --prefix web
 .venv/bin/python -m pre_commit install
 cp .env.example .env  # необязательно
 .venv/bin/python -m alembic -c backend/alembic.ini upgrade head
 .venv/bin/python -m pytest backend
 .venv/bin/python -m uvicorn app.main:app --app-dir backend --reload
+npm --prefix web run dev  # во втором терминале
 ```
 </details>
 

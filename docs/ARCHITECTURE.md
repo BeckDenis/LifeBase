@@ -84,10 +84,15 @@ LifeBase/
 │   │   └── cli/                Command-line tools for administrators (manage_users)
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
-├── scripts/                    Entry points: manage_users.py (users and allow-list), run_in_venv.py (hooks)
+├── web/                        🚧 Website (React, TypeScript, Vite); skeleton so far
+│   ├── package.json            npm scripts (dev, build, lint, format, typecheck) and dependencies
+│   ├── .node-version           Node.js version (26 LTS)
+│   ├── .oxlintrc.json          Lint rules (oxlint, type-aware)
+│   └── src/                    Application code
+├── scripts/                    Entry points: manage_users.py (users and allow-list), run_in_venv.py and run_in_web.py (hooks)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document and future design notes
-├── web/, android/, ios/        🗓️ Clients
+├── android/, ios/              🗓️ Native clients
 └── private/, data/             Excluded from Git: real import data, local notes, local database
 ```
 
@@ -199,7 +204,7 @@ Each layer catches problems as early and as cheaply as possible:
 
 | Layer | Where | What it checks |
 |---|---|---|
-| pre-commit hooks | Developer machine, on commit | Secrets (gitleaks), lint and format (ruff), strict type check (mypy), English-only text, line endings, large files |
+| pre-commit hooks | Developer machine, on commit | Secrets (gitleaks), lint and format (ruff; oxlint and Prettier for the website), strict type check (mypy; TypeScript for the website), English-only text, line endings, large files |
 | pre-push hook | Developer machine, on push | Backend tests |
 | Push protection | GitHub, on push | Known secret formats |
 | CI | GitHub Actions, on every PR | All hooks on all files, type check and tests on the minimum and current Python with a coverage threshold, secret scan of the full history |
@@ -237,6 +242,7 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | Watchlists owned by a user, shared by invitation; registration mode in configuration | One watchlist for all users; no sign-up at all | Works both for a closed group and for many unrelated users; the real deployment stays closed |
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
+| oxlint + Prettier for the website | ESLint | The official Vite template uses oxlint; it is much faster and checks types through the TypeScript 7 compiler, which typescript-eslint does not support yet |
 | Monorepo | One repository per client | Shared history, one CI, API and clients change together |
 | One VPS with Docker Compose | Kubernetes, serverless | Matches the scale; simple to run, back up and restore |
 | PR-only `main` with CI and squash merge | Direct commits | Every change on `main` is reviewed, tested and easy to read in history |
