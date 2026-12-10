@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-import httpx
+import httpx2
 import jwt
 import pytest
 from fastapi.testclient import TestClient
@@ -44,11 +44,11 @@ class FakeGoogle:
     requests: list[dict[str, list[str]]] = field(default_factory=list)
     nonce: str = ""
 
-    def handle(self, request: httpx.Request) -> httpx.Response:
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
         assert str(request.url) == TOKEN_ENDPOINT
         self.requests.append(parse_qs(request.content.decode()))
         if self.fail_network:
-            raise httpx.ConnectError("unreachable")
+            raise httpx2.ConnectError("unreachable")
         now = int(utc_now().timestamp())
         claims = {
             "iss": "https://accounts.google.com",
@@ -65,7 +65,7 @@ class FakeGoogle:
         claims = {key: value for key, value in claims.items() if value is not None}
         # Any signing key: the backend does not check the signature (see google_oidc).
         id_token = jwt.encode(claims, "fake-google-key-0123456789abcdef", algorithm="HS256")
-        return httpx.Response(self.status_code, json=self.body or {"id_token": id_token})
+        return httpx2.Response(self.status_code, json=self.body or {"id_token": id_token})
 
 
 @pytest.fixture
@@ -77,8 +77,8 @@ def google() -> FakeGoogle:
 def client(db_session: Session, auth_settings: None, google: FakeGoogle) -> Iterator[TestClient]:
     app = create_app()
 
-    def fake_http_client() -> Iterator[httpx.Client]:
-        with httpx.Client(transport=httpx.MockTransport(google.handle)) as http:
+    def fake_http_client() -> Iterator[httpx2.Client]:
+        with httpx2.Client(transport=httpx2.MockTransport(google.handle)) as http:
             yield http
 
     app.dependency_overrides[get_http_client] = fake_http_client
@@ -97,9 +97,9 @@ def start(client: TestClient, google: FakeGoogle) -> dict[str, str]:
     return query
 
 
-def sign_in(client: TestClient, google: FakeGoogle, **params: str) -> httpx.Response:
+def sign_in(client: TestClient, google: FakeGoogle, **params: str) -> httpx2.Response:
     query = start(client, google)
-    response: httpx.Response = client.get(
+    response: httpx2.Response = client.get(
         CALLBACK,
         params={"code": "made-up-code", "state": query["state"], **params},
         follow_redirects=False,
@@ -107,7 +107,7 @@ def sign_in(client: TestClient, google: FakeGoogle, **params: str) -> httpx.Resp
     return response
 
 
-def error_of(response: httpx.Response) -> str | None:
+def error_of(response: httpx2.Response) -> str | None:
     assert response.status_code == 302
     location = urlparse(response.headers["location"])
     assert f"{location.scheme}://{location.netloc}{location.path}" == SITE
@@ -269,7 +269,7 @@ def test_display_name_fallbacks(
 # --- refused sign-in ----------------------------------------------------------------
 
 
-def assert_refused(response: httpx.Response, code: str, db_session: Session) -> None:
+def assert_refused(response: httpx2.Response, code: str, db_session: Session) -> None:
     assert error_of(response) == code
     assert not any(c.startswith("access_token=") for c in response.headers.get_list("set-cookie"))
     assert count(db_session, AuthSession) == 0
@@ -386,6 +386,8 @@ def test_tampered_flow_cookie_is_refused(
     client: TestClient, google: FakeGoogle, db_session: Session, allowed: None
 ) -> None:
     query = start(client, google)
+    # Replace the real flow cookie (set by start) with a forged one.
+    client.cookies.clear()
     client.cookies.set("google_sign_in", "tampered", path="/api/v1/auth/google")
 
     response = client.get(
@@ -456,5 +458,5 @@ def test_cookies_are_secure_on_https(
 def test_http_client_dependency_yields_a_client() -> None:
     dependency = get_http_client()
     http = next(dependency)
-    assert isinstance(http, httpx.Client)
+    assert isinstance(http, httpx2.Client)
     http.close()

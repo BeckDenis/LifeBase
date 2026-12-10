@@ -25,6 +25,11 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - Manage data with plain-language commands, e.g. "mark the last 5 days as sick".
 - Uses the same API as the apps, with confirmation for bulk actions and an operation log.
 
+**Accounts**
+- Sign-in with Google; no passwords are stored.
+- Profile with a display name and the interface language.
+- Sessions can be ended at once: signing out or disabling a user takes effect immediately.
+
 **Two languages**
 - English and Russian interface; each user picks a language in their profile.
 - The API is language-neutral: it returns data and codes, clients translate them.
@@ -59,7 +64,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Layer | Technologies |
 |---|---|
-| Backend | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic |
+| Backend | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, httpx2 |
 | Database | SQLite (ready to move to PostgreSQL) |
 | Web | React, TypeScript, Vite, PWA |
 | Tests | pytest with coverage (pytest-cov), Vitest |
@@ -70,7 +75,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Security and privacy
 
-- No passwords are stored: users sign in with Google. Registration is configurable (allow-list, invite-only or open) and closed by default.
+- No passwords are stored: users sign in with Google (OpenID Connect with state, nonce and PKCE). Registration is configurable (allow-list, invite-only or open) and closed by default.
+- Sessions: short-lived access tokens, refresh tokens stored only as hashes and replaced on every use (reuse of a stolen token ends the session), httpOnly cookies and CSRF protection for the web.
 - Personal data is isolated per user, shared lists are visible only to their members; isolation is covered by automated tests.
 - The repository contains no secrets and no real data: configuration comes from environment variables, demo data lives in `seed/`.
 - Secrets are used only by the backend; clients contain no keys.
@@ -82,7 +88,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - [x] Stack selection and architecture design
 - [x] Backend skeleton: FastAPI, database, migrations, tests, CI
-- [ ] Authentication and users (Google sign-in)
+- [x] Authentication and users (Google sign-in)
 - [ ] Website skeleton: React, translations, generated API client
 - [ ] VPS deployment, HTTPS, backups, monitoring
 - [ ] Watchlist: shared lists, invites, TMDB

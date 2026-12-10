@@ -2,7 +2,7 @@
 
 This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started).
 
-> **Status legend.** ✅ implemented · 🗓️ designed, not implemented yet. The project is early: the backend skeleton and the delivery pipeline exist, features come next.
+> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend skeleton, the delivery pipeline and authentication (Google sign-in, sessions, profile) exist; the website and the data sections come next.
 
 ## 1. Overview
 
@@ -43,8 +43,8 @@ flowchart LR
 
 | Component | Status | Responsibility |
 |---|---|---|
-| Backend API | ✅ skeleton | Business logic, validation, access control, persistence |
-| Database | ✅ connection and migrations | Stores all data; the only place real data lives |
+| Backend API | ✅ skeleton and authentication | Business logic, validation, access control, persistence |
+| Database | ✅ users, identities, sessions | Stores all data; the only place real data lives |
 | Web app (PWA) | 🗓️ | UI for phones and desktop, installable to the home screen |
 | Android, iOS apps | 🗓️ | Native clients of the same API |
 | Telegram bot, MCP connector | 🗓️ | Assistant entry points; act through the API with limited permissions |
@@ -167,8 +167,8 @@ sequenceDiagram
     API-->>B: session cookies (access + refresh)
 ```
 
-- 🗓️ Ready for mobile apps: all logic is in the API, auth sessions record the client type, UUID keys and `updated_at` allow future offline sync, and the OpenAPI schema is kept clean for generated Kotlin and Swift clients.
-- 🗓️ Ready to scale: the backend keeps no state in process memory (sessions and counters live in the database), so several instances can run behind the proxy; lists are paginated and queried through indexes.
+- 🚧 Ready for mobile apps: all logic is in the API, auth sessions record the client type (refresh and sign-out already accept tokens in the body for mobile clients), UUID keys and `updated_at` allow future offline sync, and the OpenAPI schema is kept clean for generated Kotlin and Swift clients.
+- 🚧 Ready to scale: the backend keeps no state in process memory (sessions live in the database, the sign-in flow state in a signed cookie), so several instances can run behind the proxy; lists are paginated and queried through indexes.
 
 ## 5. Two languages
 
@@ -176,7 +176,7 @@ The portal is bilingual (English and Russian) from day one. The rule that makes 
 
 - The API returns data and codes: statuses (`want`, `done`), kinds (`movie`, `anime`), error codes (`title_not_found`). It never returns UI phrases.
 - 🗓️ Each client translates codes with its own translation files; a test checks that all languages have the same keys.
-- 🗓️ The user's language is stored in the profile (`users.locale`); before login the browser language is used.
+- 🚧 The user's language is stored in the profile (`users.locale`, changed with `PATCH /auth/me`); before login the browser language is used (web app, stage 4).
 - 🗓️ Reference data that users see (genres) stores names in both languages; user-generated content (notes, exercise names) is not translated.
 
 Why: translations live where the text is shown, so web, mobile and the bot can each format text for their screen, and adding a language does not touch the backend logic.
