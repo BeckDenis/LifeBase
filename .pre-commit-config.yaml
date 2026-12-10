@@ -1,0 +1,48 @@
+# Проверки, которые Git запускает автоматически.
+# Установка хуков (один раз после клонирования):
+#   .\.venv\Scripts\python.exe -m pre_commit install
+# Проверить все файлы вручную:
+#   .\.venv\Scripts\python.exe -m pre_commit run --all-files
+
+default_install_hook_types: [pre-commit, pre-push]
+default_stages: [pre-commit]
+
+repos:
+  # Мелкие проверки гигиены файлов.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: check-toml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: mixed-line-ending
+        args: [--fix=lf]
+
+  # Поиск секретов (токены, ключи, пароли) в изменениях перед коммитом.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+
+  # Линтер и форматтер Python.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  # Тесты бэкенда перед отправкой на GitHub (git push).
+  - repo: local
+    hooks:
+      - id: backend-tests
+        name: backend tests (pytest)
+        entry: python scripts/run_backend_tests.py
+        language: python
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
