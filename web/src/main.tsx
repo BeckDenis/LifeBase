@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { createQueryClient } from './api/queryClient'
+import { initI18n } from './i18n'
 
 const root = document.getElementById('root')
 if (!root) {
@@ -12,10 +13,13 @@ if (!root) {
 
 const queryClient = createQueryClient()
 
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-)
+// Translations are bundled with the app, so this resolves at once.
+void initI18n().then(() => {
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  )
+})
