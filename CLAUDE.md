@@ -218,7 +218,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection. *(done)*
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests. *(done)*
    10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs. *(done)*
-4. **Website skeleton.**
+4. **Website skeleton.** *(done)*
    1. Vite + React + TypeScript in `web/`; pinned Node version (current LTS); oxlint and Prettier as pre-commit hooks. *(done; oxlint instead of ESLint: the official Vite template uses it, and typescript-eslint does not support TypeScript 7 yet)*
    2. Vitest with a coverage threshold; a `web` CI job (lint, type check, tests, build) with the branch protection and the CI check count in this file updated in the same PR; Dependabot for npm. *(done)*
    3. Local development: the Vite dev server proxies `/api` to the backend (same origin, no CORS); `PUBLIC_URL` points to the dev server. Author's part: add the dev server's callback URL to the Google OAuth client. *(done)*
@@ -231,7 +231,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    8. Backend avatar upload: size and type limits checked by content, resizing. *(done; Pillow; JPEG, PNG or WebP up to 5 MB, centered square 512x512 WebP without metadata, static only; served publicly by an unguessable address that the API gives only to people allowed to see the user)* Files go through a file storage layer: a directory on the server (included in backups) now, an S3-compatible bucket later by configuration. User files never go to the repository; product files (default avatars, illustrations, exercise animations) live in the repository while small.
    9. Web first visit *(done; minimal welcome screen, three-step onboarding that can be skipped, operator email from `VITE_PRIVACY_CONTACT_EMAIL`)*: welcome screen with Google sign-in and a privacy policy notice; a basic privacy policy page in both languages (operator contact from configuration); onboarding after the first sign-in: display name (prefilled from Google, editable), language, theme, avatar, and the available sections with nothing preselected (choosing none is allowed; the home page then suggests enabling sections in the profile). Temporary default avatar pictures until the author's own illustrations are ready.
    10. Web profile *(done; every change saves at once, like phone settings; the name has its own Save button)*: display name, language, theme, avatar (default or upload), enabled sections, sign-out, account deletion with confirmation.
-   11. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file.
+   11. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file. *(done)*
 5. **Deployment** (spending is agreed with the author in advance).
    1. Choose a VPS and a domain (compare current prices); DNS.
    2. Backend Docker image, web build, Caddy with automatic HTTPS, `docker-compose.yml`.
