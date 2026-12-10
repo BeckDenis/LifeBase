@@ -102,9 +102,9 @@ def test_unknown_role_is_rejected_by_the_database(db_session: Session) -> None:
     with pytest.raises(IntegrityError, match="ck_users_user_role"):
         db_session.execute(
             text(
-                "INSERT INTO users (id, email, display_name, locale, role, is_active, "
+                "INSERT INTO users (id, email, display_name, username, locale, role, is_active, "
                 "created_at, updated_at) VALUES ('00000000000000000000000000000001', "
-                "'raw@example.test', 'Raw', 'en', 'superuser', 1, "
+                "'raw@example.test', 'Raw', 'raw', 'en', 'superuser', 1, "
                 "'2026-01-01 00:00:00', '2026-01-01 00:00:00')"
             )
         )

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n, { resources } from '@/i18n'
 import { AVATAR_MAX_BYTES } from '@/profile/limits'
-import { demoUser, fakeApi, type ApiCall } from '@/test/fakeApi'
+import { demoUser, fakeApi, TAKEN_USERNAME, type ApiCall } from '@/test/fakeApi'
 import { renderRoute } from '@/test/render'
 
 afterEach(() => {
@@ -23,8 +23,17 @@ async function openProfile(user = demoUser()) {
   const calls = fakeApi(user)
   const events = userEvent.setup()
   renderRoute('/profile')
-  await screen.findByRole('heading', { name: 'Name and avatar' })
+  await screen.findByRole('heading', { name: 'Name, nickname and avatar' })
   return { calls, events }
+}
+
+/** The form around a field: the name and the nickname each have a Save button. */
+function formOf(label: string): HTMLElement {
+  const form = screen.getByLabelText(label).closest('form')
+  if (!form) {
+    throw new Error(`no form around ${label}`)
+  }
+  return form
 }
 
 function picture(name: string, size: number): File {
@@ -36,7 +45,9 @@ function picture(name: string, size: number): File {
 describe('ProfilePage', () => {
   it('saves a new name with its button', async () => {
     const { calls, events } = await openProfile()
-    const save = screen.getByRole('button', { name: 'Save' })
+    const save = within(formOf('Display name')).getByRole('button', {
+      name: 'Save',
+    })
     expect(save).toBeDisabled()
 
     const name = screen.getByLabelText('Display name')
@@ -51,6 +62,63 @@ describe('ProfilePage', () => {
     await waitFor(() => {
       expect(save).toBeDisabled()
     })
+  })
+
+  it('saves a free nickname and then waits 30 days', async () => {
+    const { calls, events } = await openProfile()
+    const field = screen.getByLabelText('Nickname')
+    const save = within(formOf('Nickname')).getByRole('button', {
+      name: 'Save',
+    })
+    expect(field).toHaveValue('demo_user')
+    expect(save).toBeDisabled()
+
+    await events.clear(field)
+    await events.type(field, ' New_Nick ')
+    expect(await screen.findByText('This nickname is free.')).toBeVisible()
+    await events.click(save)
+
+    await waitFor(() => {
+      expect(changes(calls)).toEqual([{ username: 'new_nick' }])
+    })
+    expect(
+      await screen.findByText(
+        'You can change your nickname again on February 1, 2026.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByLabelText('Nickname')).toBeDisabled()
+  })
+
+  it('does not save a nickname that is taken or badly formed', async () => {
+    const { calls, events } = await openProfile()
+    const field = screen.getByLabelText('Nickname')
+    const save = within(formOf('Nickname')).getByRole('button', {
+      name: 'Save',
+    })
+
+    await events.clear(field)
+    await events.type(field, 'no-dashes')
+    expect(
+      screen.getByText('3–30 Latin letters, digits or underscores.'),
+    ).toBeVisible()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+
+    await events.clear(field)
+    await events.type(field, TAKEN_USERNAME)
+    expect(await screen.findByText('This nickname is taken.')).toBeVisible()
+    expect(save).toBeDisabled()
+    expect(changes(calls)).toEqual([])
+  })
+
+  it('shows when a recently changed nickname can change again', async () => {
+    await openProfile(
+      demoUser({ username_change_available_at: '2026-03-05T00:00:00Z' }),
+    )
+
+    expect(screen.getByLabelText('Nickname')).toBeDisabled()
+    expect(
+      screen.getByText('You can change your nickname again on March 5, 2026.'),
+    ).toBeVisible()
   })
 
   it('chooses a default avatar at once', async () => {

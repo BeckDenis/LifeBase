@@ -7,6 +7,8 @@ export function demoUser(changes: Partial<UserResponse> = {}): UserResponse {
     id: '00000000-0000-4000-8000-000000000001',
     email: 'demo@example.test',
     display_name: 'Demo User',
+    username: 'demo_user',
+    username_change_available_at: null,
     locale: 'en',
     role: 'user',
     theme: 'system',
@@ -26,6 +28,9 @@ function json(status: number, body: unknown): Response {
     headers: { 'Content-Type': 'application/json' },
   })
 }
+
+/** A nickname another made-up user already has. */
+export const TAKEN_USERNAME = 'taken_name'
 
 export interface ApiCall {
   method: string
@@ -60,7 +65,30 @@ export function fakeApi(user: UserResponse | null): ApiCall[] {
       if (current === null) {
         return json(401, { error: { code: 'not_authenticated' } })
       }
+      if (path.startsWith('/api/v1/auth/username-availability?')) {
+        const username = new URL(path, 'http://site').searchParams.get(
+          'username',
+        )
+        return json(200, { username, available: username !== TAKEN_USERNAME })
+      }
       if (path === '/api/v1/auth/me' && method === 'PATCH') {
+        if (
+          body !== null &&
+          typeof body === 'object' &&
+          'username' in body &&
+          body.username !== current.username
+        ) {
+          if (body.username === TAKEN_USERNAME) {
+            return json(409, { error: { code: 'username_taken' } })
+          }
+          // After onboarding a change starts the 30-day wait, as in the API.
+          if (current.onboarding_completed_at) {
+            current = {
+              ...current,
+              username_change_available_at: '2026-02-01T00:00:00Z',
+            }
+          }
+        }
         // A chosen default picture replaces an uploaded one, as in the API.
         if (
           body !== null &&

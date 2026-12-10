@@ -1,7 +1,8 @@
 """Users and how they sign in. There are no passwords: identity comes from providers."""
 
+import secrets
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint, text
@@ -42,6 +43,19 @@ class Provider(StrEnum):
     TELEGRAM = "telegram"
 
 
+# Nicknames: shown to other people next to the display name, so they can tell who is who.
+USERNAME_MIN_LENGTH = 3
+USERNAME_MAX_LENGTH = 30
+# After onboarding a nickname can be changed at most this often, so nobody can quickly
+# take over a name another person just gave up.
+USERNAME_CHANGE_INTERVAL = timedelta(days=30)
+
+
+def placeholder_username() -> str:
+    """A unique-enough nickname for accounts that have not got a better one yet."""
+    return f"user_{secrets.token_hex(6)}"
+
+
 def normalize_email(email: str) -> str:
     """Emails are compared case-insensitively, so they are stored in lower case."""
     return email.strip().lower()
@@ -54,6 +68,15 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     # Shown in the interface. People's names are never in the code, only here.
     display_name: Mapped[str] = mapped_column(String(100))
+    # Unique nickname, shown to other people next to the display name: lower-case Latin
+    # letters, digits and "_", so uniqueness ignores case. Generated at sign-up, chosen
+    # in onboarding (services/usernames.py).
+    username: Mapped[str] = mapped_column(
+        String(USERNAME_MAX_LENGTH), unique=True, default=placeholder_username
+    )
+    # When the user last changed the nickname after onboarding; null if never. Changes
+    # during onboarding do not count.
+    username_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     locale: Mapped[Locale] = mapped_column(str_enum(Locale, "user_locale"), default=Locale.EN)
     # Set when the user links Telegram (roadmap stage 9).
     telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
@@ -87,6 +110,14 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         """Enabled sections in the order the portal lists them."""
         enabled = {row.section for row in self.sections}
         return [section for section in Section if section in enabled]
+
+    @property
+    def username_change_available_at(self) -> datetime | None:
+        """From when the nickname may be changed again; null if it may be changed now."""
+        if self.username_changed_at is None:
+            return None
+        available_at = self.username_changed_at + USERNAME_CHANGE_INTERVAL
+        return available_at if available_at > utc_now() else None
 
     @validates("email")
     def _normalize_email(self, _key: str, value: str) -> str:

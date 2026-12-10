@@ -60,6 +60,12 @@ class ErrorCode(StrEnum):
     # Not a picture in a supported format (JPEG, PNG, WebP), or a damaged one.
     UNSUPPORTED_IMAGE = "unsupported_image"
 
+    # Profile.
+    # Another account has this nickname (or it is reserved).
+    USERNAME_TAKEN = "username_taken"
+    # The nickname was changed recently; the profile says from when it can change again.
+    USERNAME_CHANGE_TOO_SOON = "username_change_too_soon"
+
 
 class ErrorDetail(BaseModel):
     """One problem in the request, for example a missing or invalid field."""

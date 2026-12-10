@@ -89,6 +89,8 @@ export const ErrorCode = {
   email_mismatch: 'email_mismatch',
   file_too_large: 'file_too_large',
   unsupported_image: 'unsupported_image',
+  username_taken: 'username_taken',
+  username_change_too_soon: 'username_change_too_soon',
 } as const
 
 /**
@@ -146,6 +148,8 @@ export const Section = {
  */
 export interface ProfileUpdate {
   display_name?: string | null
+  /** A new nickname. Free while onboarding; afterwards at most once in 30 days (see username_change_available_at). */
+  username?: string | null
   locale?: Locale | null
   theme?: Theme | null
   /** A default avatar code; null removes the choice. */
@@ -193,6 +197,10 @@ export interface UserResponse {
   id: string
   email: string
   display_name: string
+  /** Unique nickname in lower case, shown to other people next to the name. */
+  username: string
+  /** From when the nickname can be changed again; null if it can be now. */
+  username_change_available_at: string | null
   locale: Locale
   role: Role
   theme: Theme
@@ -209,10 +217,25 @@ export interface UserResponse {
   readonly avatar_url: string | null
 }
 
+export interface UsernameAvailability {
+  /** The nickname as it would be stored (lower case). */
+  username: string
+  /** Free for this user; their own nickname counts as free. */
+  available: boolean
+}
+
 export type FinishGoogleSignInParams = {
   code?: string | null
   state?: string | null
   error?: string | null
+}
+
+export type CheckUsernameAvailabilityParams = {
+  /**
+   * Latin letters, digits and underscores, 3-30 characters; case is ignored.
+   * @pattern ^[A-Za-z0-9_]{3,30}$
+   */
+  username: string
 }
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
@@ -1378,6 +1401,203 @@ export const useUpdateCurrentUser = <
   TContext
 > => {
   return useMutation(getUpdateCurrentUserMutationOptions(options), queryClient)
+}
+
+export const getCheckUsernameAvailabilityUrl = (
+  params: CheckUsernameAvailabilityParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/auth/username-availability?${stringifiedParams}`
+    : `/api/v1/auth/username-availability`
+}
+
+/**
+ * Whether the signed-in user could take this nickname (format errors: 422).
+ * @summary Check Username
+ */
+export const checkUsernameAvailability = async (
+  params: CheckUsernameAvailabilityParams,
+  options?: Parameters<typeof http>[1],
+): Promise<UsernameAvailability> => {
+  return http<UsernameAvailability>(getCheckUsernameAvailabilityUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getCheckUsernameAvailabilityQueryKey = (
+  params?: CheckUsernameAvailabilityParams,
+) => {
+  return [
+    `/api/v1/auth/username-availability`,
+    ...(params ? [params] : []),
+  ] as const
+}
+
+export const getCheckUsernameAvailabilityQueryOptions = <
+  TData = Awaited<ReturnType<typeof checkUsernameAvailability>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: CheckUsernameAvailabilityParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkUsernameAvailability>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey =
+    queryOptions?.queryKey ?? getCheckUsernameAvailabilityQueryKey(params)
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof checkUsernameAvailability>>
+  > = ({ signal }) =>
+    checkUsernameAvailability(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof checkUsernameAvailability>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CheckUsernameAvailabilityQueryResult = NonNullable<
+  Awaited<ReturnType<typeof checkUsernameAvailability>>
+>
+export type CheckUsernameAvailabilityQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Whether the signed-in user could take this nickname (format errors: 422).
+ * @summary Check Username
+ */
+export function useCheckUsernameAvailability<
+  TData = Awaited<ReturnType<typeof checkUsernameAvailability>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: CheckUsernameAvailabilityParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkUsernameAvailability>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkUsernameAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof checkUsernameAvailability>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Whether the signed-in user could take this nickname (format errors: 422).
+ * @summary Check Username
+ */
+export function useCheckUsernameAvailability<
+  TData = Awaited<ReturnType<typeof checkUsernameAvailability>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: CheckUsernameAvailabilityParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkUsernameAvailability>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkUsernameAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof checkUsernameAvailability>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Whether the signed-in user could take this nickname (format errors: 422).
+ * @summary Check Username
+ */
+export function useCheckUsernameAvailability<
+  TData = Awaited<ReturnType<typeof checkUsernameAvailability>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: CheckUsernameAvailabilityParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkUsernameAvailability>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Whether the signed-in user could take this nickname (format errors: 422).
+ * @summary Check Username
+ */
+export function useCheckUsernameAvailability<
+  TData = Awaited<ReturnType<typeof checkUsernameAvailability>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: CheckUsernameAvailabilityParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof checkUsernameAvailability>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getCheckUsernameAvailabilityQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
 }
 
 export const getRequestAccountDeletionUrl = () => {

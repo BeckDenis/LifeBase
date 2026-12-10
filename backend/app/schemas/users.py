@@ -27,6 +27,12 @@ class UserResponse(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
+    username: str = Field(
+        description="Unique nickname in lower case, shown to other people next to the name."
+    )
+    username_change_available_at: datetime | None = Field(
+        description="From when the nickname can be changed again; null if it can be now."
+    )
     locale: Locale
     role: Role
     theme: Theme
@@ -66,6 +72,22 @@ class DeletionScheduled(BaseModel):
     deletion_scheduled_at: datetime
 
 
+Username = Annotated[
+    str,
+    # The pattern is checked before the value is lower-cased, so it accepts both cases.
+    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9_]{3,30}$"),
+    Field(
+        description="Latin letters, digits and underscores, 3-30 characters; case is ignored.",
+        examples=["anna_smith"],
+    ),
+]
+
+
+class UsernameAvailability(BaseModel):
+    username: str = Field(description="The nickname as it would be stored (lower case).")
+    available: bool = Field(description="Free for this user; their own nickname counts as free.")
+
+
 DisplayName = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=DISPLAY_NAME_MAX_LENGTH)
 ]
@@ -81,6 +103,11 @@ class ProfileUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: DisplayName | None = None
+    username: Username | None = Field(
+        default=None,
+        description="A new nickname. Free while onboarding; afterwards at most once in "
+        "30 days (see username_change_available_at).",
+    )
     locale: Locale | None = None
     theme: Theme | None = None
     default_avatar: DefaultAvatar | None = Field(
@@ -97,6 +124,7 @@ class ProfileUpdate(BaseModel):
 
     @field_validator(
         "display_name",
+        "username",
         "locale",
         "theme",
         "enabled_sections",

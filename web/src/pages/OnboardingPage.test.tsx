@@ -101,6 +101,45 @@ describe('OnboardingPage', () => {
     expect(await screen.findByText('No sections yet')).toBeInTheDocument()
   })
 
+  it('saves a free nickname chosen on the first step', async () => {
+    const calls = fakeApi(newUser())
+    const user = userEvent.setup()
+    renderRoute('/onboarding')
+
+    const field = await screen.findByLabelText('Nickname')
+    expect(field).toHaveValue('demo_user')
+    expect(
+      screen.getByText(
+        'Unique, so people can tell who is who. You can change it later in the profile.',
+      ),
+    ).toBeVisible()
+    await user.clear(field)
+    await user.type(field, 'My_Nick')
+    expect(await screen.findByText('This nickname is free.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+
+    await waitFor(() => {
+      expect(saved(calls)).toMatchObject({ username: 'my_nick' })
+    })
+  })
+
+  it('leaves out a nickname that is taken, so skipping still works', async () => {
+    const calls = fakeApi(newUser())
+    const user = userEvent.setup()
+    renderRoute('/onboarding')
+
+    const field = await screen.findByLabelText('Nickname')
+    await user.clear(field)
+    await user.type(field, 'taken_name')
+    expect(await screen.findByText('This nickname is taken.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Skip' }))
+
+    await waitFor(() => {
+      expect(saved(calls)).toMatchObject({ onboarding_completed: true })
+    })
+    expect(saved(calls)).not.toHaveProperty('username')
+  })
+
   it('unchecks a section again', async () => {
     const calls = fakeApi(newUser())
     const user = userEvent.setup()
