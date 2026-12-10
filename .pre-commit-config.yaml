@@ -89,3 +89,12 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+
+      # Website tests before sending changes to GitHub (git push).
+      - id: web-tests
+        name: web tests (vitest)
+        entry: python scripts/run_in_web.py test
+        language: python
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

@@ -41,12 +41,12 @@ jobs:
       # the full history is scanned by the "secrets" job below.
       # mypy is skipped here: it needs the project's dependencies,
       # so it runs in the "tests" jobs below.
-      # The web-* hooks are skipped here: they need the website's npm dependencies
-      # (a web job runs them from stage 4, step 2).
+      # The web-* hooks are skipped here: they need the website's npm dependencies,
+      # so the "web" job below runs the same npm scripts.
       - name: Run hooks on all files
         run: pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP: gitleaks,mypy,web-format,web-lint,web-typecheck
+          SKIP: gitleaks,mypy,web-format,web-lint,web-typecheck,web-tests
 
   tests:
     name: Tests (Python ${{ matrix.python-version }})
@@ -77,6 +77,43 @@ jobs:
       # Coverage settings and the minimum threshold live in backend/pyproject.toml.
       - name: Run tests with coverage
         run: python -m pytest backend -v --cov --cov-config=backend/pyproject.toml
+
+  web:
+    name: Web (lint, types, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Node.js version from web/.node-version, npm cache keyed by the lock file.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.node-version
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Installs exactly the versions in package-lock.json.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Format (Prettier)
+        run: npm run format:check
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Type check (TypeScript)
+        run: npm run typecheck
+
+      # The coverage threshold lives in web/vite.config.ts.
+      - name: Run tests with coverage
+        run: npm run coverage
+
+      - name: Build
+        run: npm run build
 
   secrets:
     name: Secret scan (full history)
