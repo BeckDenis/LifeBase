@@ -39,7 +39,7 @@ A portal for a small group of users: a shared watchlist and personal workout tra
 - **Charts:** Recharts or Chart.js.
 - **Movie data:** TMDB API, cached in our own database.
 - **Tests:** pytest for the backend, Vitest for the web.
-- **Code quality:** pre-commit with gitleaks, ruff and file hygiene hooks.
+- **Code quality:** pre-commit with gitleaks, ruff and file hygiene hooks; GitHub Actions CI; Dependabot.
 - **Deployment:** Docker Compose on one VPS, Caddy for HTTPS. Local development on Windows (Docker Desktop + WSL2).
 - **Mobile clients:** Android, then iOS (cloud builds). The technology is chosen before the Android stage, favouring shared code for both platforms (Kotlin/Compose Multiplatform or Flutter).
 
@@ -141,6 +141,9 @@ The assistant acts through the same API under a separate account (`role = assist
 - Each task or step gets its own branch: `feat/...` (new functionality), `fix/...` (bug fix), `chore/...` (infrastructure, settings), `docs/...` (documentation).
 - Claude creates the branch, commits, pushes the branch and opens the PR (`gh pr create`) after checking that tests pass and the changes contain no secrets or personal data.
 - **Claude performs the merge into `main`, not the author manually, but only after the author explicitly answers "yes" to the question about merging that specific PR.** Permission covers one PR and does not carry over to the next. Before asking, Claude checks that CI is green (once CI exists) and briefly states what the PR contains.
+- CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every PR and every push to `main`: lint (all pre-commit hooks except gitleaks), tests on Python 3.12 and 3.14, gitleaks over the full history. A PR is merged only with green CI. Actions are pinned to commit SHAs; the workflow has read-only permissions.
+- Dependabot (`.github/dependabot.yml`) opens weekly PRs for pip and GitHub Actions updates (minor and patch grouped). They go through the same CI and merge rule. Pre-commit hook versions are updated manually with `pre-commit autoupdate`.
+- Write PR descriptions to a file and pass `--body-file`: Windows PowerShell 5.1 mangles arguments with embedded quotes.
 - Merge method: `gh pr merge <number> --squash --delete-branch`. The whole PR becomes one commit in `main`, the branch is deleted on GitHub. After merging: `git switch main` and `git pull`.
 
 ## Development
