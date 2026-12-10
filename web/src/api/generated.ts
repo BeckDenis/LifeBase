@@ -75,6 +75,7 @@ export const ErrorCode = {
   conflict: 'conflict',
   validation_error: 'validation_error',
   internal_error: 'internal_error',
+  service_unavailable: 'service_unavailable',
   http_error: 'http_error',
   sign_in_unavailable: 'sign_in_unavailable',
   sign_in_cancelled: 'sign_in_cancelled',

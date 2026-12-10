@@ -55,6 +55,15 @@ def test_sqlite_foreign_keys_are_enabled(db_url: str) -> None:
         engine.dispose()
 
 
+def test_sqlite_uses_write_ahead_log(db_url: str) -> None:
+    engine = create_db_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            assert conn.execute(text("PRAGMA journal_mode")).scalar() == "wal"
+    finally:
+        engine.dispose()
+
+
 def test_relative_sqlite_path_is_resolved_from_repo_root() -> None:
     settings = Settings(_env_file=None, database_url="sqlite:///data/demo.db")
 

@@ -25,6 +25,8 @@ class ErrorCode(StrEnum):
     CONFLICT = "conflict"
     VALIDATION_ERROR = "validation_error"
     INTERNAL_ERROR = "internal_error"
+    # The server is up, but something it needs (the database) does not answer.
+    SERVICE_UNAVAILABLE = "service_unavailable"
     # Any other HTTP error that has no dedicated code yet.
     HTTP_ERROR = "http_error"
 

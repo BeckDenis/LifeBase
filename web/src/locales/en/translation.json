@@ -128,6 +128,7 @@
     "conflict": "This conflicts with existing data.",
     "validation_error": "Some fields are filled in incorrectly.",
     "internal_error": "Something went wrong on our side. Please try again later.",
+    "service_unavailable": "The service is temporarily unavailable. Please try again later.",
     "http_error": "The server answered with an error. Please try again later.",
     "sign_in_unavailable": "Sign-in is not available right now.",
     "sign_in_cancelled": "Sign-in was cancelled.",

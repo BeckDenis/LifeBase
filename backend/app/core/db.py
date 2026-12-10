@@ -29,16 +29,21 @@ def create_db_engine(url: str) -> Engine:
         Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
     # FastAPI serves requests in several threads; SQLite forbids that by default.
     engine = create_engine(url, connect_args={"check_same_thread": False})
-    # SQLite does not enforce foreign keys by default; enable them on every connection.
-    event.listen(engine, "connect", _enable_sqlite_foreign_keys)
+    event.listen(engine, "connect", _configure_sqlite_connection)
     return engine
 
 
-def _enable_sqlite_foreign_keys(
+def _configure_sqlite_connection(
     dbapi_connection: DBAPIConnection, _connection_record: ConnectionPoolEntry
 ) -> None:
     cursor = dbapi_connection.cursor()
+    # SQLite does not enforce foreign keys by default; enable them on every connection.
     cursor.execute("PRAGMA foreign_keys=ON")
+    # Write-ahead log: readers do not wait for a writer, and a backup can copy the
+    # database while the server runs. The mode is stored in the file; an in-memory
+    # database keeps its own mode. The file must be on a local disk (WAL uses shared
+    # memory), so in Docker the data directory is a volume, not a Windows folder.
+    cursor.execute("PRAGMA journal_mode=WAL")
     cursor.close()
 
 

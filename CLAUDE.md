@@ -233,7 +233,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    10. Web profile *(done; every change saves at once, like phone settings; the name has its own Save button)*: display name, language, theme, avatar (default or upload), enabled sections, sign-out, account deletion with confirmation.
    11. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file. *(done)*
 5. **Deployment** (spending is agreed with the author in advance). Audience regions, budget and domain choice are recorded in `private/product-notes.md`; the domain name lives only in configuration. No separate staging server: the local Docker Compose setup is the rehearsal.
-   1. Backend ready for a server: SQLite in WAL mode (reads do not wait for writes, consistent copies while running), `/health` also checks the database.
+   1. Backend ready for a server: SQLite in WAL mode (reads do not wait for writes, consistent copies while running), `/health` also checks the database. *(done)*
    2. Backend Docker image, web build (`VITE_*` passed at build time, never in the repository), Caddy with automatic HTTPS, security headers (HSTS, CSP, no framing) and a request size limit, uvicorn trusting Caddy's forwarded headers, `docker-compose.yml`. Built and checked locally in Docker Desktop before anything is bought.
    3. Choose a VPS and a domain (compare current prices; the server region is decided here, weighing data localization laws in the users' countries and network blocking of hosting providers in those countries, checked from there); DNS.
    4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates.
