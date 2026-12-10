@@ -126,6 +126,7 @@ Copy-Item .env.example .env
 # 6. Run the tests (the second command also reports test coverage, as CI does)
 .\.venv\Scripts\python.exe -m pytest backend
 .\.venv\Scripts\python.exe -m pytest backend --cov --cov-config=backend/pyproject.toml
+npm --prefix web run coverage
 
 # 7. Start the server (Ctrl+C to stop)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload

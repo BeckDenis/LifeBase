@@ -23,3 +23,14 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+
+  # Website dependencies (web/package.json and package-lock.json).
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]

@@ -63,8 +63,8 @@ LifeBase/
 ├── ruff.toml                   Python lint and format settings
 ├── .gitattributes              LF line endings in the repository
 ├── .github/
-│   ├── workflows/ci.yml        CI: lint, tests, secret scan
-│   └── dependabot.yml          Weekly dependency update PRs
+│   ├── workflows/ci.yml        CI: lint, backend tests, website checks, secret scan
+│   └── dependabot.yml          Weekly dependency update PRs (pip, npm, actions)
 ├── backend/
 │   ├── requirements.txt        Runtime dependencies (pinned)
 │   ├── requirements-dev.txt    + test and tooling dependencies
@@ -88,7 +88,8 @@ LifeBase/
 │   ├── package.json            npm scripts (dev, build, lint, format, typecheck) and dependencies
 │   ├── .node-version           Node.js version (26 LTS)
 │   ├── .oxlintrc.json          Lint rules (oxlint, type-aware)
-│   └── src/                    Application code
+│   ├── vite.config.ts          Build, dev server and test settings (coverage threshold)
+│   └── src/                    Application code; tests next to the code (*.test.tsx)
 ├── scripts/                    Entry points: manage_users.py (users and allow-list), run_in_venv.py and run_in_web.py (hooks)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document and future design notes
@@ -195,7 +196,7 @@ flowchart LR
     Dev[Change on a branch] --> Commit{git commit}
     Commit -->|pre-commit hooks:<br/>gitleaks, ruff, mypy,<br/>english-only, file hygiene| Push{git push}
     Push -->|pre-push hook: tests| PR[Pull request]
-    PR --> CI[CI on GitHub:<br/>lint, mypy and tests 3.12 and 3.14,<br/>gitleaks full history]
+    PR --> CI[CI on GitHub:<br/>lint, mypy and tests 3.12 and 3.14,<br/>website checks and build,<br/>gitleaks full history]
     CI -->|all green| Review[Author approves]
     Review --> Merge[Squash merge into main]
 ```
@@ -205,9 +206,9 @@ Each layer catches problems as early and as cheaply as possible:
 | Layer | Where | What it checks |
 |---|---|---|
 | pre-commit hooks | Developer machine, on commit | Secrets (gitleaks), lint and format (ruff; oxlint and Prettier for the website), strict type check (mypy; TypeScript for the website), English-only text, line endings, large files |
-| pre-push hook | Developer machine, on push | Backend tests |
+| pre-push hook | Developer machine, on push | Backend and website tests |
 | Push protection | GitHub, on push | Known secret formats |
-| CI | GitHub Actions, on every PR | All hooks on all files, type check and tests on the minimum and current Python with a coverage threshold, secret scan of the full history |
+| CI | GitHub Actions, on every PR | All hooks on all files, type check and tests on the minimum and current Python with a coverage threshold; website format, lint, type check, tests (Vitest) with a coverage threshold and build; secret scan of the full history |
 | Branch protection | GitHub, on merge | `main` changes only through a PR with all CI checks green, also for the owner |
 
 Supporting decisions: CI has read-only permissions and pins third-party actions to commit SHAs; Dependabot proposes dependency updates weekly; secret scanning watches the public repository.
