@@ -7,7 +7,14 @@ from app.core.config import REPO_ROOT, Settings
 ENV_EXAMPLE = REPO_ROOT / ".env.example"
 COMPOSE_FILE = REPO_ROOT / "docker-compose.yml"
 # Read by docker-compose.yml only (Caddy and the website build), not by the backend.
-COMPOSE_ONLY_KEYS = {"CADDY_HSTS_MAX_AGE", "VITE_DEFAULT_LOCALE", "VITE_PRIVACY_CONTACT_EMAIL"}
+COMPOSE_ONLY_KEYS = {
+    "CADDY_HSTS_MAX_AGE",
+    "VITE_DEFAULT_LOCALE",
+    "VITE_PRIVACY_CONTACT_EMAIL",
+    "LIFEBASE_BACKEND_IMAGE",
+    "LIFEBASE_WEB_IMAGE",
+    "LIFEBASE_TAG",
+}
 
 
 def test_env_example_lists_exactly_the_settings_fields() -> None:

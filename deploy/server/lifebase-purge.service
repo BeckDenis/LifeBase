@@ -1,0 +1,12 @@
+# Carries out account deletions whose grace period has ended (manage_users.py purge-deleted).
+# Installed to /etc/systemd/system/; started daily by lifebase-purge.timer.
+[Unit]
+Description=LifeBase: delete accounts whose deletion is due
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/lifebase
+ExecStart=/usr/bin/docker compose --env-file .env --env-file release.env exec -T backend python scripts/manage_users.py purge-deleted

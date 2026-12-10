@@ -72,6 +72,43 @@ sudo usermod -aG docker ubuntu   # docker without sudo; members of this group ar
 sudo docker run --rm hello-world
 ```
 
-## Next
+## 8. Releases
 
-The first release (stage 5, step 5): the images, the server's `.env` and the scheduled jobs.
+Images are never built on the server. On every change to `main`, GitHub Actions (`.github/workflows/release.yml`) builds the backend and web images and pushes them to GitHub Container Registry with two tags: `sha-<12 characters of the commit>` and `latest`. Website build settings come from repository variables (`VITE_DEFAULT_LOCALE`, `VITE_PRIVACY_CONTACT_EMAIL`; Settings -> Secrets and variables -> Actions -> Variables). The packages are public, like the repository; they contain no secrets.
+
+The server keeps one directory, `~/lifebase`:
+
+| File | Content |
+|---|---|
+| `docker-compose.yml` | Copied by every deployment |
+| `.env` | Settings and secrets (mode 600): `APP_ENV=production`, `PUBLIC_URL=https://<domain>`, `SECRET_KEY`, the Google client, `REGISTRATION_MODE`, `LIFEBASE_BACKEND_IMAGE`, `LIFEBASE_WEB_IMAGE` (see `.env.example`). Created once, by hand |
+| `release.env` | `LIFEBASE_TAG=sha-...`, the release that runs; written by every deployment |
+| `release.env.previous` | The release before it, for a quick rollback |
+
+A new `SECRET_KEY` is generated on the server and never leaves it (changing it signs everyone out):
+```bash
+python3 -c "import secrets; print('SECRET_KEY=' + secrets.token_urlsafe(48))" >> ~/lifebase/.env
+```
+
+Deploying is one command from the administrator's machine, after the release workflow for that commit has finished:
+```powershell
+.\.venv\Scripts\python.exe scripts\deploy.py --host ubuntu@<server>                       # the tip of origin/main
+.\.venv\Scripts\python.exe scripts\deploy.py --host ubuntu@<server> --tag sha-0123456789ab  # a given release, also a rollback
+```
+It copies `docker-compose.yml`, writes `release.env`, downloads the images and runs `docker compose up -d --no-build --wait`: the `migrate` container applies migrations, then the backend starts and must become healthy, then Caddy. A rollback across a migration needs the migration's downgrade first, so migrations are written to be backward compatible.
+
+Deployments are started by hand on purpose: the key to the server stays on the administrator's machine instead of in GitHub secrets, and every release is deliberate.
+
+The first admin is created inside the running backend:
+```bash
+cd ~/lifebase && docker compose --env-file .env --env-file release.env exec backend python scripts/manage_users.py create-admin <email> --name "<name>"
+```
+
+## 9. Scheduled jobs
+
+`deploy/server/lifebase-purge.service` and `lifebase-purge.timer` go to `/etc/systemd/system/`. Every day at 21:00 UTC they run `manage_users.py purge-deleted` inside the backend container, which deletes the accounts whose deletion grace period has ended. A run missed while the server was off happens at the next boot.
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now lifebase-purge.timer
+systemctl list-timers lifebase-purge.timer
+```
