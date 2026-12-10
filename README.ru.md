@@ -51,7 +51,7 @@ flowchart LR
 - **Две схемы авторизации:** httpOnly cookie для веба, access- и refresh-токены для мобильных клиентов.
 - **Простая эксплуатация:** один VPS, Docker Compose, Caddy для HTTPS.
 
-Подробности: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (появится вместе с первыми функциями).
+Подробности (на английском): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Технологии
 

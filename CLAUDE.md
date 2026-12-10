@@ -163,7 +163,7 @@ The assistant acts through the same API under a separate account (`role = assist
 - Before every commit, changes are checked for secrets and personal data.
 - Dependencies are added only when needed; the architecture stays simple: no microservices, queues or orchestrators.
 - Irreversible actions (deleting data, migrations that lose data, server changes, spending money) are agreed in advance. The same applies to any task that would break the security and privacy principles above.
-- When the stack, structure or agreements change, this file is updated.
+- When the stack, structure or agreements change, this file is updated. `docs/ARCHITECTURE.md` (project map, responsibilities, key decisions) is updated in the same PR when structure, responsibilities or key decisions change.
 - A task is done when the code runs, tests pass, access rights are verified, the changes contain no secrets or personal data, and the changes are committed.
 
 ## Roadmap

@@ -51,7 +51,7 @@ flowchart LR
 - **Two authentication schemes:** httpOnly cookie for the web, access and refresh tokens for mobile clients.
 - **Simple operations:** one VPS, Docker Compose, Caddy for HTTPS.
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (coming with the first features).
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Tech stack
 
