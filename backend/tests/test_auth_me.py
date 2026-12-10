@@ -43,6 +43,7 @@ def test_me_with_bearer_token(
         "role": "user",
         "theme": "system",
         "default_avatar": None,
+        "avatar_url": None,
         "enabled_sections": [],
         "onboarding_completed_at": None,
         "deletion_scheduled_at": None,

@@ -18,3 +18,7 @@ PyJWT==2.15.1
 # HTTP client (successor of httpx, same API): calls Google during sign-in; also used
 # by FastAPI's TestClient in tests.
 httpx2==2.18.1
+# Reads uploaded images (avatars): checks the real format, crops, resizes, drops metadata.
+pillow==13.0.0
+# Parses multipart/form-data request bodies: file uploads in FastAPI.
+python-multipart==0.0.34

@@ -13,6 +13,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_session_factory
+from app.core.storage import get_storage
 from app.services import account_deletion, users
 
 # Human-readable explanations of the service error codes (this is a tool for admins,
@@ -70,7 +71,7 @@ def _run(args: argparse.Namespace, session: Session) -> None:
         case "enable":
             print(f"Enabled {users.set_active(session, args.email, active=True).email}.")
         case "purge-deleted":
-            emails = account_deletion.purge_due_accounts(session)
+            emails = account_deletion.purge_due_accounts(session, get_storage())
             for email in emails:
                 print(f"Deleted {email}.")
             print(f"{len(emails)} account(s) deleted.")

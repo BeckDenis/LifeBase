@@ -23,6 +23,8 @@ PUBLIC_ENDPOINTS = {
     # Session refresh and sign-out: the refresh token is the credential (stage 3, step 8).
     ("POST", "/api/v1/auth/refresh"),
     ("POST", "/api/v1/auth/logout"),
+    # Uploaded avatars by unguessable address (stage 4, step 8).
+    ("GET", "/api/v1/avatars/{token}"),
 }
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 

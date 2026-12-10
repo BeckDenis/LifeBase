@@ -14,10 +14,12 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.storage import FileStorage
 from app.models import User
 from app.models.common import utc_now
 from app.models.user import normalize_email
 from app.services.auth_sessions import revoke_user_sessions
+from app.services.avatars import remove_uploaded_avatar
 
 
 class EmailMismatchError(Exception):
@@ -45,11 +47,14 @@ def cancel_deletion(session: Session, user: User) -> None:
     session.flush()
 
 
-def purge_due_accounts(session: Session, now: datetime | None = None) -> list[str]:
+def purge_due_accounts(
+    session: Session, storage: FileStorage, now: datetime | None = None
+) -> list[str]:
     """Delete every account whose deletion time has come. Returns their emails.
 
     The database removes the rows that belong to the user (foreign keys with
-    ON DELETE CASCADE); tests check that no table keeps any of the user's data.
+    ON DELETE CASCADE); their files are removed from the storage here. Tests check that
+    no table and no file keeps any of the user's data.
     """
     moment = now or utc_now()
     due = list(
@@ -61,6 +66,7 @@ def purge_due_accounts(session: Session, now: datetime | None = None) -> list[st
     )
     emails = [user.email for user in due]
     for user in due:
+        remove_uploaded_avatar(storage, user)
         session.delete(user)
     session.flush()
     return emails

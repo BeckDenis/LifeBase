@@ -68,6 +68,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     # Code of one of the default avatar pictures, which the clients ship. Plain text, not a
     # CHECK constraint: the set of codes grows without migrations (see DEFAULT_AVATARS).
     default_avatar: Mapped[str | None] = mapped_column(String(32))
+    # Random, unguessable name of the uploaded avatar picture in the file storage; null if
+    # none. It is part of the picture's public address and changes with every upload.
+    avatar_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     # When the account and all its data will be deleted; null if no deletion is requested.
     # Until then the user may sign in only to cancel it (services/account_deletion.py).
     deletion_scheduled_at: Mapped[datetime | None] = mapped_column(UTCDateTime, index=True)

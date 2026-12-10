@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from app.core.csrf import register_csrf_protection
 from app.core.errors import AUTH_ERROR_RESPONSES, COMMON_ERROR_RESPONSES, register_error_handlers
 from app.core.security import require_auth
-from app.routers import auth, auth_google, auth_tokens, health
+from app.routers import auth, auth_google, auth_tokens, avatars, health
 
 API_V1_PREFIX = "/api/v1"
 # The API contract's name and version in the OpenAPI schema. Constant, not from settings:
@@ -19,7 +19,13 @@ API_VERSION = "0.1.0"
 
 # Secure by default: endpoints require a signed-in user unless their router is listed here.
 # Adding a router to this list is a security decision; tests list the public paths too.
-PUBLIC_ROUTERS: list[APIRouter] = [health.router, auth_google.router, auth_tokens.router]
+PUBLIC_ROUTERS: list[APIRouter] = [
+    health.router,
+    auth_google.router,
+    auth_tokens.router,
+    # Uploaded avatars by unguessable address (agreed in stage 4, step 8).
+    avatars.router,
+]
 PROTECTED_ROUTERS: list[APIRouter] = [auth.router]
 
 

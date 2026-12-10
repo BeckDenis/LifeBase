@@ -2,16 +2,23 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Response, UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.core.security import CurrentUser, clear_session_cookies
+from app.core.storage import FileStorage, get_storage
 from app.schemas.errors import ErrorCode, ErrorResponse
 from app.schemas.users import DeletionRequest, DeletionScheduled, ProfileUpdate, UserResponse
 from app.services.account_deletion import EmailMismatchError, cancel_deletion, request_deletion
+from app.services.avatars import (
+    MAX_UPLOAD_BYTES,
+    UnsupportedImageError,
+    remove_uploaded_avatar,
+    set_uploaded_avatar,
+)
 from app.services.profile import set_enabled_sections, set_onboarding_completed
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -25,12 +32,18 @@ def get_me(user: CurrentUser) -> UserResponse:
 
 @router.patch("/me", response_model=UserResponse, operation_id="update_current_user")
 def update_me(
-    changes: ProfileUpdate, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+    changes: ProfileUpdate,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    storage: Annotated[FileStorage, Depends(get_storage)],
 ) -> UserResponse:
     """Change the signed-in user's profile settings. Fields left out stay as they are."""
     values = changes.model_dump(exclude_unset=True)
     sections = values.pop("enabled_sections", None)
     completed = values.pop("onboarding_completed", None)
+    if values.get("default_avatar") is not None:
+        # Choosing a default picture replaces an uploaded one.
+        remove_uploaded_avatar(storage, user)
     for field, value in values.items():
         setattr(user, field, value)
     if sections is not None:
@@ -78,5 +91,48 @@ def request_my_deletion(
 def cancel_my_deletion(user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> UserResponse:
     """Cancel a requested deletion; the account works as before. Does nothing if none."""
     cancel_deletion(db, user)
+    db.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.put(
+    "/me/avatar",
+    response_model=UserResponse,
+    operation_id="upload_avatar",
+    responses={
+        400: {"model": ErrorResponse, "description": "Not a picture (code: unsupported_image)"},
+        413: {"model": ErrorResponse, "description": "Over 5 MB (code: file_too_large)"},
+    },
+)
+async def upload_my_avatar(
+    file: UploadFile,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    storage: Annotated[FileStorage, Depends(get_storage)],
+) -> UserResponse:
+    """Upload a picture as the avatar (JPEG, PNG or WebP, up to 5 MB).
+
+    It is cut to a centered square, reduced to 512x512 and stored as WebP without the
+    photo's metadata. It replaces the previous upload and a chosen default avatar.
+    """
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ApiError(413, ErrorCode.FILE_TOO_LARGE)
+    try:
+        set_uploaded_avatar(storage, user, data)
+    except UnsupportedImageError:
+        raise ApiError(400, ErrorCode.UNSUPPORTED_IMAGE) from None
+    db.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.delete("/me/avatar", response_model=UserResponse, operation_id="delete_avatar")
+def delete_my_avatar(
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    storage: Annotated[FileStorage, Depends(get_storage)],
+) -> UserResponse:
+    """Remove the uploaded avatar. Does nothing if there is none."""
+    remove_uploaded_avatar(storage, user)
     db.commit()
     return UserResponse.model_validate(user)
