@@ -99,7 +99,7 @@ ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. Peopl
 - `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, created_at, updated_at. No passwords.
 - `allowed_emails`: email, created_at. Used when the registration mode is `allowlist`.
 - `user_identities`: id, user_id, provider (google / telegram), subject (the provider's user ID), created_at. Unique (provider, subject) and (user_id, provider): one account per provider per user. Deleted together with the user.
-- `auth_sessions`: id, user_id, refresh_token_hash, client (web / mobile), created_at, expires_at, revoked_at
+- `auth_sessions`: id, user_id, refresh_token_hash, previous_refresh_token_hash (detects reuse of a replaced token), client (web / mobile), created_at, expires_at, revoked_at
 
 **Watchlist** (shared by invitation, ratings are separate)
 - `watchlists`: id, owner_id, name, created_at, updated_at
@@ -142,8 +142,8 @@ The assistant acts through the same API under a separate account (`role = assist
 - No own passwords: users sign in with Google (OpenID Connect with state, nonce and PKCE). The portal stores no passwords.
 - The registration mode comes from configuration: `allowlist` (only emails added by a script; the default), `invite` (only with a valid invite) or `open` (anyone with a provider account). The real deployment uses a closed mode. The first admin is created by a script; the same script disables a user and revokes all their sessions.
 - Shared data is accessible only to members of the list; invites are one-time, expire, and are stored as hashes.
-- Refresh tokens are stored only as hashes, rotate on every refresh and can be revoked.
-- Cookies have httpOnly, Secure and SameSite flags; cookie-authenticated requests are protected against CSRF. Traffic is protected by HTTPS.
+- Refresh tokens are stored only as hashes, rotate on every refresh and can be revoked. Presenting an already replaced refresh token revokes the whole session (a copy was stolen); the web client therefore refreshes one request at a time.
+- Cookies have httpOnly, Secure and SameSite flags. CSRF: every data-changing request (POST, PUT, PATCH, DELETE) that carries session cookies must have an `Origin` (or `Referer`) matching `PUBLIC_URL` (`backend/app/core/csrf.py`); requests with an `Authorization` header are not checked. Traffic is protected by HTTPS.
 - Personal data is isolated by `user_id`; automated tests verify that other users' data is inaccessible.
 
 **Secrets and configuration**
@@ -212,7 +212,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    5. Script to create the first admin, add an allowed email and disable a user (`scripts/manage_users.py`). *(done; revoking the sessions of a disabled user is added in step 7 together with the sessions table)*
    6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`, `PUBLIC_URL`. *(settings done; the author creates the Google client locally)*
    7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. Disabling a user revokes their sessions. The `invite` mode is completed in stage 6, when invites exist. *(done)*
-   8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection.
+   8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection. *(done)*
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests.
    10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs.
 4. **Website skeleton.**

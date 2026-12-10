@@ -78,3 +78,8 @@ def set_session_cookies(response: Response, tokens: IssuedTokens, settings: Sett
             httponly=True,
             samesite="lax",
         )
+
+
+def clear_session_cookies(response: Response) -> None:
+    response.delete_cookie(ACCESS_TOKEN_COOKIE, path=_ACCESS_COOKIE_PATH)
+    response.delete_cookie(REFRESH_TOKEN_COOKIE, path=_REFRESH_COOKIE_PATH)

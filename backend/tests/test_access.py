@@ -20,6 +20,9 @@ PUBLIC_ENDPOINTS = {
     # Google sign-in: how a visitor signs in (agreed in roadmap stage 3, step 7).
     ("GET", "/api/v1/auth/google/start"),
     ("GET", "/api/v1/auth/google/callback"),
+    # Session refresh and sign-out: the refresh token is the credential (stage 3, step 8).
+    ("POST", "/api/v1/auth/refresh"),
+    ("POST", "/api/v1/auth/logout"),
 }
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 
