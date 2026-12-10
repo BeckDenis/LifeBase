@@ -34,7 +34,7 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - The assistant understands both languages and replies in the user's language.
 
 ## Tech stack
-- **Backend:** Python 3.14 (minimum 3.12), FastAPI, SQLAlchemy 2, Alembic (migrations), Pydantic, pydantic-settings. Virtual environment `.venv` in the repository root. Pinned dependencies: `backend/requirements.txt` (runtime), `backend/requirements-dev.txt` (plus tests and tooling).
+- **Backend:** Python 3.14 (minimum 3.12), FastAPI, SQLAlchemy 2, Alembic (migrations), Pydantic, pydantic-settings, PyJWT (signed access tokens). Virtual environment `.venv` in the repository root. Pinned dependencies: `backend/requirements.txt` (runtime), `backend/requirements-dev.txt` (plus tests and tooling).
 - **Database:** SQLite to start, code kept compatible with PostgreSQL.
 - **Sign-in:** Google via OpenID Connect (no own passwords); Telegram later through the same protocol (see Backlog). The backend issues its own session after the provider confirms the identity.
 - **Web:** React + TypeScript + Vite, PWA (installable to the home screen on Android and iOS), mobile-first, i18n library for translations.
@@ -211,7 +211,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    4. UUID primary keys as the project convention; `users`, `user_identities` and `allowed_emails` tables and migration. *(done)*
    5. Script to create the first admin, add an allowed email and disable a user (`scripts/manage_users.py`). *(done; revoking the sessions of a disabled user is added in step 7 together with the sessions table)*
    6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`, `PUBLIC_URL`. *(settings done; the author creates the Google client locally)*
-   7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. Disabling a user revokes their sessions. The `invite` mode is completed in stage 6, when invites exist.
+   7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. Disabling a user revokes their sessions. The `invite` mode is completed in stage 6, when invites exist. *(sessions, `require_auth` and `GET /auth/me` done; Google endpoints next)*
    8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection.
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests.
    10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs.

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.models import AllowedEmail, Role, User
 from app.models.user import normalize_email
+from app.services.auth_sessions import revoke_user_sessions
 
 # A practical check, not full RFC 5322: one "@", no spaces, a dot in the domain.
 # The sign-in provider confirms the real address later.
@@ -84,10 +85,12 @@ def list_allowed_emails(session: Session) -> list[AllowedEmail]:
 def set_active(session: Session, email: str, *, active: bool) -> User:
     """Disable or re-enable a user. A disabled user cannot sign in; their data is kept.
 
-    Revoking the user's open sessions is added with the sessions table (stage 3, step 7).
+    Disabling also ends all the user's open sessions, so they are signed out at once.
     """
     user = _require_user(session, email)
     user.is_active = active
+    if not active:
+        revoke_user_sessions(session, user.id)
     session.flush()
     return user
 

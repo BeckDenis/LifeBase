@@ -9,14 +9,14 @@ from fastapi import APIRouter, Depends, FastAPI
 from app.core.config import get_settings
 from app.core.errors import AUTH_ERROR_RESPONSES, COMMON_ERROR_RESPONSES, register_error_handlers
 from app.core.security import require_auth
-from app.routers import health
+from app.routers import auth, health
 
 API_V1_PREFIX = "/api/v1"
 
 # Secure by default: endpoints require a signed-in user unless their router is listed here.
 # Adding a router to this list is a security decision; tests list the public paths too.
 PUBLIC_ROUTERS: list[APIRouter] = [health.router]
-PROTECTED_ROUTERS: list[APIRouter] = []
+PROTECTED_ROUTERS: list[APIRouter] = [auth.router]
 
 
 def create_app() -> FastAPI:

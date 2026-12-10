@@ -9,9 +9,14 @@ from typing import Annotated
 
 from fastapi import Depends
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
+from app.core.db import get_db
 from app.core.errors import ApiError
+from app.models import User
 from app.schemas.errors import ErrorCode
+from app.services.auth_sessions import InvalidTokenError, authenticate
 
 # How clients send the access token. Declared as security schemes, so OpenAPI marks
 # protected endpoints and generated clients know how to authenticate.
@@ -24,10 +29,22 @@ bearer_scheme = HTTPBearer(auto_error=False)
 def require_auth(
     cookie_token: Annotated[str | None, Depends(cookie_scheme)],
     bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-) -> None:
-    """FastAPI dependency: the request must come from a signed-in user.
+    settings: Annotated[Settings, Depends(get_settings)],
+    db: Annotated[Session, Depends(get_db)],
+) -> User:
+    """FastAPI dependency: the signed-in user, or 401 for everyone else.
 
-    Sign-in is added in roadmap stage 3, step 7, which verifies the token here.
-    Until then no token is valid, so every protected endpoint answers 401.
+    FastAPI runs it once per request, even when both the router and the endpoint
+    depend on it.
     """
-    raise ApiError(401, ErrorCode.NOT_AUTHENTICATED)
+    token = bearer.credentials if bearer is not None else cookie_token
+    if not token or settings.secret_key is None:
+        raise ApiError(401, ErrorCode.NOT_AUTHENTICATED)
+    try:
+        return authenticate(db, token, settings.secret_key)
+    except InvalidTokenError:
+        raise ApiError(401, ErrorCode.NOT_AUTHENTICATED) from None
+
+
+# Endpoint parameter type for the signed-in user: `def handler(user: CurrentUser)`.
+CurrentUser = Annotated[User, Depends(require_auth)]

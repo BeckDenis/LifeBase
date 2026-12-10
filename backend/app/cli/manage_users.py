@@ -40,7 +40,7 @@ def _build_parser() -> argparse.ArgumentParser:
     for name, text in [
         ("allow", "add an email to the allow-list"),
         ("disallow", "remove an email from the allow-list"),
-        ("disable", "disable a user: they can no longer sign in, data is kept"),
+        ("disable", "disable a user: signs them out, blocks sign-in, keeps data"),
         ("enable", "enable a disabled user again"),
     ]:
         commands.add_parser(name, help=text).add_argument("email")
@@ -61,7 +61,8 @@ def _run(args: argparse.Namespace, session: Session) -> None:
             users.disallow_email(session, args.email)
             print("Removed from the allow-list.")
         case "disable":
-            print(f"Disabled {users.set_active(session, args.email, active=False).email}.")
+            user = users.set_active(session, args.email, active=False)
+            print(f"Disabled {user.email}; their open sessions are signed out.")
         case "enable":
             print(f"Enabled {users.set_active(session, args.email, active=True).email}.")
         case "list":
