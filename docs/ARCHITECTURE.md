@@ -71,13 +71,15 @@ LifeBase/
 │   ├── pyproject.toml          pytest, coverage (threshold) and mypy settings
 │   ├── alembic.ini             Alembic settings (ASCII only)
 │   ├── app/
-│   │   ├── main.py             Creates the FastAPI app, mounts routers under /api/v1
+│   │   ├── main.py             Creates the FastAPI app, mounts public and protected routers under /api/v1
 │   │   ├── core/
 │   │   │   ├── config.py       Settings from environment variables
-│   │   │   └── db.py           Engine, sessions, SQLite specifics
+│   │   │   ├── db.py           Engine, sessions, SQLite specifics
+│   │   │   ├── errors.py       ApiError and conversion of every error to the one format
+│   │   │   └── security.py     require_auth: the dependency that protects endpoints
 │   │   ├── models/             SQLAlchemy models (Base with naming convention)
 │   │   ├── routers/            HTTP endpoints (health so far)
-│   │   ├── schemas/            🗓️ Pydantic request/response schemas
+│   │   ├── schemas/            Pydantic request/response schemas (error format so far)
 │   │   └── services/           🗓️ Business logic, external APIs, bulk operations
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
@@ -131,6 +133,8 @@ Why SQLite first: zero administration and trivial backups for a handful of users
 - Everything is under `/api/v1`. A breaking change means a new version; installed mobile apps keep working on the old one.
 - The OpenAPI schema is generated from the code (`/docs`) and is the contract for generated clients.
 - Dates are ISO 8601 with a time zone; units are kg, meters and seconds.
+- ✅ Errors: one body for every error, `{"error": {"code": "not_found"}}`, with optional `details` (location and type of each invalid field, never the submitted values). Codes come from one list (`ErrorCode`) that clients translate. Unexpected errors are logged on the server and answered with `internal_error` only. The format is in the OpenAPI schema, so generated clients get it typed.
+- ✅ Secure by default: routers are registered either as public or as protected; protected ones get the `require_auth` dependency and are marked with a security scheme in OpenAPI (cookie for the web, bearer token for apps). A test reads the OpenAPI schema and calls every protected endpoint without credentials, so a forgotten check cannot reach `main`. Until sign-in exists, `require_auth` rejects every request.
 - 🗓️ Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend applies the registration mode from configuration (`allowlist` by default, `invite` or `open`) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
 
 ```mermaid
