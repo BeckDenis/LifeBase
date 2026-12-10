@@ -138,7 +138,7 @@ npm --prefix web run dev
 Затем откройте:
 - http://127.0.0.1:8000/api/v1/health — должен вернуться `{"status":"ok","app":"LifeBase"}`
 - http://127.0.0.1:8000/docs — интерактивная документация API
-- http://localhost:5173 — сайт (сервер разработки)
+- http://localhost:5173 — сайт (сервер разработки; он пересылает `/api` бэкенду, поэтому http://localhost:5173/api/v1/health тоже работает)
 
 <details>
 <summary>Linux / macOS</summary>
@@ -173,7 +173,7 @@ npm --prefix web run dev  # во втором терминале
 .\.venv\Scripts\python.exe scripts\manage_users.py --help                        # все команды
 ```
 
-Чтобы войти локально, создайте OAuth-клиент Google и заполните в `.env` значения `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` (см. `.env.example`), создайте себя администратором со своим адресом Google, запустите сервер и откройте http://localhost:8000/api/v1/auth/google/start (именно `localhost`, а не `127.0.0.1`). После входа http://localhost:8000/api/v1/auth/me покажет ваш профиль.
+Чтобы войти локально, создайте OAuth-клиент Google и заполните в `.env` значения `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` (см. `.env.example`), создайте себя администратором со своим адресом Google, запустите сервер и сайт и откройте http://localhost:5173/api/v1/auth/google/start (именно `localhost`, а не `127.0.0.1`). Сервер разработки сайта пересылает `/api` бэкенду, поэтому `PUBLIC_URL` равен `http://localhost:5173`, а в клиенте Google зарегистрирован адрес возврата `http://localhost:5173/api/v1/auth/google/callback`. После входа http://localhost:5173/api/v1/auth/me покажет ваш профиль.
 
 ## Структура репозитория
 

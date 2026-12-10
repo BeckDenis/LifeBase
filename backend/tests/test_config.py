@@ -25,7 +25,7 @@ def test_development_defaults() -> None:
     settings = make()
 
     assert settings.app_env == "development"
-    assert settings.public_url == "http://localhost:8000"
+    assert settings.public_url == "http://localhost:5173"
     assert settings.registration_mode == "allowlist"
     assert settings.secret_key is None
     assert settings.google_client_id is None

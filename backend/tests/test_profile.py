@@ -120,7 +120,7 @@ def test_cookie_update_from_another_site_is_rejected(
     foreign = client.patch(
         ME, json={"display_name": "Hacked"}, headers={"Origin": "https://evil.example.test"}
     )
-    own = client.patch(ME, json={"locale": "ru"}, headers={"Origin": "http://localhost:8000"})
+    own = client.patch(ME, json={"locale": "ru"}, headers={"Origin": "http://localhost:5173"})
 
     assert foreign.status_code == 403
     assert own.status_code == 200

@@ -138,7 +138,7 @@ npm --prefix web run dev
 Then open:
 - http://127.0.0.1:8000/api/v1/health — should return `{"status":"ok","app":"LifeBase"}`
 - http://127.0.0.1:8000/docs — interactive API documentation
-- http://localhost:5173 — the website (development server)
+- http://localhost:5173 — the website (development server; it forwards `/api` to the backend, so http://localhost:5173/api/v1/health works too)
 
 <details>
 <summary>Linux / macOS</summary>
@@ -173,7 +173,7 @@ There is no public sign-up page: an administrator manages access with a script (
 .\.venv\Scripts\python.exe scripts\manage_users.py --help                        # all commands
 ```
 
-To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`), create yourself as admin with your Google email, start the server and open http://localhost:8000/api/v1/auth/google/start (use `localhost`, not `127.0.0.1`). After signing in, http://localhost:8000/api/v1/auth/me shows your profile.
+To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`), create yourself as admin with your Google email, start the server and the website and open http://localhost:5173/api/v1/auth/google/start (use `localhost`, not `127.0.0.1`). The website's development server forwards `/api` to the backend, so `PUBLIC_URL` is `http://localhost:5173` and the redirect URI registered in the Google client is `http://localhost:5173/api/v1/auth/google/callback`. After signing in, http://localhost:5173/api/v1/auth/me shows your profile.
 
 ## Repository layout
 
