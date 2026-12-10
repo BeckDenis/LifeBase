@@ -83,9 +83,9 @@ LifeBase/
   android/         # later
   ios/             # later
   seed/            # demo data
-  docs/            # architecture, product vision, decisions, diagrams
+  docs/            # architecture, decisions, diagrams
   scripts/         # user creation, backup, restore, import, dev helpers
-  private/         # real data for import, excluded from Git
+  private/         # excluded from Git: real data for import, product notes
 ```
 
 ## Data model
@@ -174,6 +174,7 @@ The assistant acts through the same API under a separate account (`role = assist
 - Work in small steps: one feature at a time; after each step the code runs, tests pass, changes are committed.
 - Every endpoint and every piece of business logic is covered by tests; tests are run before finishing a task.
 - Before every commit, changes are checked for secrets and personal data.
+- **Only project files go into Git; the repository is public.** Before every commit, Claude reviews the list of staged files (`git diff --cached --stat`) and confirms each belongs in the public project: code, tests, configuration, user and architecture documentation. Development-process material stays out: working notes, questions to the author, drafts, plans, scratch files, PR description files. These go to `private/` or the session scratchpad. When unsure whether a file belongs, ask the author before committing.
 - Dependencies are added only when needed; the architecture stays simple: no microservices, queues or orchestrators.
 - Irreversible actions (deleting data, migrations that lose data, server changes, spending money) are agreed in advance. The same applies to any task that would break the security and privacy principles above.
 - When the stack, structure or agreements change, this file is updated. `docs/ARCHITECTURE.md` (project map, responsibilities, key decisions) is updated in the same PR when structure, responsibilities or key decisions change.
@@ -182,9 +183,9 @@ The assistant acts through the same API under a separate account (`role = assist
 ## Sessions and context
 Knowledge lives in the repository, not in a chat. Every decision that should outlive the current session goes into this file, `docs/ARCHITECTURE.md` or the Backlog.
 - **One Claude Code session per roadmap stage.** Within a stage, keep working in the same session and let the app compact the context automatically when it fills up. At a stage boundary, start a new session instead of carrying a long, repeatedly compacted history.
-- **At the start of a session:** read this file, `docs/ARCHITECTURE.md` and `docs/PRODUCT.md`; switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands.
+- **At the start of a session:** read this file, `docs/ARCHITECTURE.md` and `private/product-notes.md` (if present); switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands.
 - **Before starting a stage, review the whole roadmap, not only the current stage:** stage order and dependencies between stages, gaps (security, privacy, two languages, tests, deployment, documentation, readiness for mobile apps), outdated items and due Backlog items. Propose corrections to the author first; only after they are agreed (and written here), propose a plan of small steps for the stage, starting with any due Backlog items. Do not start work before the author agrees.
-- **The author takes part in product decisions.** `docs/PRODUCT.md` holds the product vision, the author's decisions and open questions. As part of every roadmap review, Claude reviews it: adds questions the coming stages raise (who uses it, how, what matters, what may change later), explains for each what it affects, and asks the author the ones due by the coming stage. Claude never silently assumes a product decision: when a technical choice depends on an unrecorded answer, Claude asks first. Answers are recorded in `docs/PRODUCT.md` (and CLAUDE.md, ARCHITECTURE.md or the roadmap if they change) in the same PR.
+- **The author takes part in product decisions.** Product questions and the author's answers live in a local file, `private/product-notes.md` (excluded from Git). As part of every roadmap review, Claude reads it, adds the questions the coming stages raise and asks the author the ones due by the coming stage. A question is asked only if its answer changes a technical decision or the plan; for each, Claude states what changes under each likely answer. No questions for completeness. Claude never silently assumes a product decision: when a technical choice depends on an unrecorded answer, Claude asks first. The resulting decisions (impersonal, without personal details) go into `docs/ARCHITECTURE.md`, this file or the roadmap.
 - **At the end of a stage:** make sure every decision and agreement from the session is written down here, in `docs/ARCHITECTURE.md` or in the Backlog; mark the stage as done in the roadmap; then suggest the author start a new session for the next stage.
 
 ## Roadmap
