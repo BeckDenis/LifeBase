@@ -144,7 +144,7 @@ The assistant acts through the same API under a separate account (`role = assist
 - Shared data is accessible only to members of the list; invites are one-time, expire, and are stored as hashes.
 - Refresh tokens are stored only as hashes, rotate on every refresh and can be revoked. Presenting an already replaced refresh token revokes the whole session (a copy was stolen); the web client therefore refreshes one request at a time.
 - Cookies have httpOnly, Secure and SameSite flags. CSRF: every data-changing request (POST, PUT, PATCH, DELETE) that carries session cookies must have an `Origin` (or `Referer`) matching `PUBLIC_URL` (`backend/app/core/csrf.py`); requests with an `Authorization` header are not checked. Traffic is protected by HTTPS.
-- Personal data is isolated by `user_id`; automated tests verify that other users' data is inaccessible.
+- Personal data is isolated by `user_id`; automated tests verify that other users' data is inaccessible. Tests use the `user_a` / `user_b` fixtures (or `sign_in(email)`) from `backend/tests/conftest.py`: every new endpoint with personal or shared data gets a test that user B cannot read or change user A's data.
 
 **Secrets and configuration**
 - Secrets (API keys, tokens, passwords) are never stored in the repository. They come from environment variables. `.env` is excluded from Git; `.env.example` lists the required variables with made-up values (a test checks it matches the `Settings` fields); CI uses GitHub Actions secrets.
@@ -170,10 +170,10 @@ The assistant acts through the same API under a separate account (`role = assist
 - **Waiting for CI** (no polling, no conditional "merge if green" questions):
   1. After pushing and opening the PR, Claude keeps the reply short and ends it with a status line as the very last line (in the author's language, starting with ⏳): CI checks are running for PR #N, they usually take about a minute, Claude will report back on its own when they finish. While CI runs, the last visible text must be this status, never other content. The end-of-turn status says the same. Claude starts a background listener for the PR's CI completion event: `gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1 --timeout 30m`. Right after it attaches, Claude reads the current checks once, in case CI already finished.
   2. When the listener exits (event or timeout), Claude reads the checks (`gh pr checks <number>`). If some are still pending, Claude starts the listener again.
-  3. All checks green: Claude briefly states what the PR contains and asks the author whether to merge. Any check red: Claude reads the log, fixes the problem on the same branch, pushes and goes back to step 1, without asking about merging.
+  3. All checks green: Claude goes through the PR's test-plan checklist, ticks every completed item in the description (including "CI green") and confirms no item is left unticked; an item that cannot be done yet is named in the merge question with the reason. Then Claude briefly states what the PR contains and asks the author whether to merge, and checks the list once more right before merging. Any check red: Claude reads the log, fixes the problem on the same branch, pushes and goes back to step 1, without asking about merging.
 - CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every PR and every push to `main`: lint (all pre-commit hooks except gitleaks), type check and tests on Python 3.12 and 3.14 with a coverage threshold, gitleaks over the full history. A PR is merged only with green CI. Actions are pinned to commit SHAs; the workflow has read-only permissions.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for pip and GitHub Actions updates (minor and patch grouped). They go through the same CI and merge rule. Pre-commit hook versions are updated manually with `pre-commit autoupdate`.
-- Write PR descriptions to a file and pass `--body-file`: Windows PowerShell 5.1 mangles arguments with embedded quotes.
+- Write PR descriptions to a file and pass `--body-file`: Windows PowerShell 5.1 mangles arguments with embedded quotes. Edit an existing description in Bash, never through a PowerShell variable: PowerShell splits command output into lines and joins them with spaces when writing, which destroys the Markdown.
 - Merge method: `gh pr merge <number> --squash --delete-branch`. The whole PR becomes one commit in `main`, the branch is deleted on GitHub. After merging: `git switch main` and `git pull`.
 
 ## Development
@@ -213,7 +213,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`, `PUBLIC_URL`. *(settings done; the author creates the Google client locally)*
    7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. Disabling a user revokes their sessions. The `invite` mode is completed in stage 6, when invites exist. *(done)*
    8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection. *(done)*
-   9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests.
+   9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests. *(done)*
    10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs.
 4. **Website skeleton.**
    1. Vite + React + TypeScript in `web/`; pinned Node version; ESLint and Prettier as pre-commit hooks.

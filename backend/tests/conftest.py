@@ -5,18 +5,23 @@ hold real secrets) is never read, and the database is a temporary file per test.
 """
 
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 from sqlalchemy.orm import Session
 
 from app.core import db
 from app.core.config import Settings, get_settings
 from app.core.db import create_db_engine
 from app.main import create_app
+from app.models import ClientType, User
+from app.services.auth_sessions import IssuedTokens, create_session
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 # Made-up test value, long enough for the production check.
@@ -88,3 +93,40 @@ def make_client() -> Callable[[], TestClient]:
         return TestClient(create_app())
 
     return _make
+
+
+@dataclass(frozen=True)
+class SignedInUser:
+    """A user with an open session. `headers` authenticate API requests as this user."""
+
+    user: User
+    tokens: IssuedTokens
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.tokens.access_token}"}
+
+
+@pytest.fixture
+def sign_in(db_session: Session, auth_settings: None) -> Callable[..., SignedInUser]:
+    """Create a user and sign them in. Call it twice for isolation tests (user A, user B)."""
+
+    def _sign_in(email: str, display_name: str = "Demo User", **values: Any) -> SignedInUser:
+        user = User(email=email, display_name=display_name, **values)
+        db_session.add(user)
+        db_session.flush()
+        tokens = create_session(db_session, user, ClientType.WEB, SecretStr(TEST_SECRET_KEY))
+        db_session.commit()
+        return SignedInUser(user, tokens)
+
+    return _sign_in
+
+
+@pytest.fixture
+def user_a(sign_in: Callable[..., SignedInUser]) -> SignedInUser:
+    return sign_in("user-a@example.test", "User A")
+
+
+@pytest.fixture
+def user_b(sign_in: Callable[..., SignedInUser]) -> SignedInUser:
+    return sign_in("user-b@example.test", "User B")
