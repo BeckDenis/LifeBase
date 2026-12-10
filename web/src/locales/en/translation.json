@@ -3,7 +3,8 @@
     "tagline": "Your personal portal: watchlists and workouts"
   },
   "language": {
-    "native": "English"
+    "native": "English",
+    "label": "Language"
   },
   "nav": {
     "label": "Main navigation",
@@ -11,7 +12,10 @@
     "profile": "Profile"
   },
   "home": {
-    "title": "Today"
+    "title": "Today",
+    "emptyTitle": "No sections yet",
+    "emptyText": "Turn on the sections you want to use in your profile, and their summaries will appear here.",
+    "openProfile": "Open profile"
   },
   "sections": {
     "watchlist": {
@@ -24,7 +28,11 @@
     }
   },
   "common": {
-    "comingSoon": "This page is coming soon."
+    "comingSoon": "This page is coming soon.",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "back": "Back",
+    "next": "Next"
   },
   "theme": {
     "label": "Theme",
@@ -35,6 +43,65 @@
   "notFound": {
     "title": "Page not found",
     "home": "Go to the home page"
+  },
+  "auth": {
+    "signInWithGoogle": "Sign in with Google",
+    "consent": "By signing in, you agree to the <policy>privacy policy</policy>.",
+    "signOut": "Sign out"
+  },
+  "profile": {
+    "displayName": "Display name",
+    "avatar": "Avatar",
+    "avatarOption": "Avatar {{number}}"
+  },
+  "onboarding": {
+    "step": "Step {{current}} of {{total}}",
+    "skip": "Skip",
+    "finish": "Finish",
+    "welcome": "Welcome to LifeBase",
+    "nameHint": "Other people in your shared lists see this name.",
+    "avatarHint": "You can upload your own picture later in the profile.",
+    "lookTitle": "Language and theme",
+    "sectionsTitle": "Sections",
+    "sectionsHint": "Choose what you want to use. You can pick nothing now and turn sections on later in the profile."
+  },
+  "deletion": {
+    "pendingTitle": "Your account is scheduled for deletion",
+    "pendingText": "Your account and all its data will be deleted on {{date}}. Until then you can cancel the deletion and keep using the portal.",
+    "cancel": "Cancel deletion"
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "intro": "LifeBase is a small personal portal. This policy explains what data it keeps about you and why. It is a basic version; a complete policy will replace it before the portal opens to the public.",
+    "collected": {
+      "title": "What we store",
+      "text": "Your email address, name and Google account identifier, received when you sign in with Google. The settings you choose: display name, language, theme, avatar and enabled sections. The picture you upload as an avatar. The data you enter in the sections, such as watchlists and workouts. We do not store passwords and do not receive your Google profile photo."
+    },
+    "purposes": {
+      "title": "Why",
+      "text": "Only to run the portal for you: to sign you in, show your data and share lists with the people you invite. We do not use your data for advertising or analytics."
+    },
+    "storage": {
+      "title": "Where it is kept",
+      "text": "On the portal's server. Backups are encrypted and stored separately. Your personal data is visible only to you; shared lists are visible to their members."
+    },
+    "cookies": {
+      "title": "Cookies",
+      "text": "The portal uses only the cookies needed to keep you signed in. There are no tracking or advertising cookies."
+    },
+    "sharing": {
+      "title": "Who else gets it",
+      "text": "Nobody. We do not sell or pass your data to third parties. Google only confirms who you are when you sign in."
+    },
+    "deletion": {
+      "title": "Deleting your data",
+      "text": "You can delete your account in the profile. It is deleted with all its data 30 days later; until then you can cancel. Copies in backups disappear when old backups expire."
+    },
+    "contact": {
+      "title": "Contact",
+      "text": "Questions about your data:",
+      "notSet": "The contact for privacy questions is not set on this server yet."
+    }
   },
   "errors": {
     "bad_request": "The request could not be processed.",

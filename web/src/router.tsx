@@ -1,27 +1,41 @@
 import { createBrowserRouter, type RouteObject } from 'react-router'
+import { SessionGate } from '@/auth/SessionGate'
+import { WelcomePage } from '@/auth/WelcomePage'
 import { AppLayout } from '@/layout/AppLayout'
 import { HomePage } from '@/pages/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
+import { OnboardingRoute } from '@/pages/OnboardingPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
+import { PrivacyPage } from '@/pages/PrivacyPage'
 
 export const routes: RouteObject[] = [
+  // Open to everyone.
+  { path: 'welcome', element: <WelcomePage /> },
+  { path: 'privacy', element: <PrivacyPage /> },
+  { path: 'onboarding', element: <OnboardingRoute /> },
+  // The portal itself: signed-in users who finished onboarding.
   {
-    element: <AppLayout />,
+    element: <SessionGate />,
     children: [
-      { index: true, element: <HomePage /> },
       {
-        path: 'watchlist',
-        element: <PlaceholderPage titleKey="sections.watchlist.title" />,
+        element: <AppLayout />,
+        children: [
+          { index: true, element: <HomePage /> },
+          {
+            path: 'watchlist',
+            element: <PlaceholderPage titleKey="sections.watchlist.title" />,
+          },
+          {
+            path: 'workouts',
+            element: <PlaceholderPage titleKey="sections.workouts.title" />,
+          },
+          {
+            path: 'profile',
+            element: <PlaceholderPage titleKey="nav.profile" />,
+          },
+          { path: '*', element: <NotFoundPage /> },
+        ],
       },
-      {
-        path: 'workouts',
-        element: <PlaceholderPage titleKey="sections.workouts.title" />,
-      },
-      {
-        path: 'profile',
-        element: <PlaceholderPage titleKey="nav.profile" />,
-      },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ]
