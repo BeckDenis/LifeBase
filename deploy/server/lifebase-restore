@@ -1,0 +1,51 @@
+#!/bin/sh
+# Restores the database and uploaded files from a backup into the running installation.
+# Everything written since that backup is lost, so the current data is first saved as a
+# new snapshot tagged pre-restore. Run on the server: sudo lifebase-restore [snapshot]
+# (default: the latest daily snapshot; list them with: sudo lifebase-restore --list).
+set -eu
+
+APP_DIR=/home/ubuntu/lifebase
+DATA_DIR=/var/lib/docker/volumes/lifebase_data/_data
+
+set -a
+. /etc/lifebase/backup.env
+set +a
+
+if [ "${1:-}" = "--list" ]; then
+    restic snapshots --host lifebase --compact
+    exit 0
+fi
+SNAPSHOT=${1:-latest}
+
+compose() {
+    docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" --env-file "$APP_DIR/release.env" "$@"
+}
+
+# Resolve the snapshot before the safety backup below becomes the newest one.
+if [ "$SNAPSHOT" = latest ]; then
+    SNAPSHOT=$(restic snapshots --host lifebase --tag daily --latest 1 --json | python3 -c 'import json, sys; print(json.load(sys.stdin)[-1]["short_id"])')
+fi
+echo "Restoring snapshot $SNAPSHOT"
+
+echo "Saving the current data first (tag pre-restore)"
+/usr/local/bin/lifebase-backup pre-restore > /dev/null
+
+TARGET=$(mktemp -d)
+trap 'rm -rf "$TARGET"' EXIT
+restic restore "$SNAPSHOT" --target "$TARGET" --quiet
+test "$(sqlite3 "$TARGET/lifebase.db" 'PRAGMA integrity_check;')" = ok
+
+echo "Stopping the backend"
+compose stop backend caddy
+rm -f "$DATA_DIR/lifebase.db" "$DATA_DIR/lifebase.db-wal" "$DATA_DIR/lifebase.db-shm"
+install -o 10001 -g 10001 -m 644 "$TARGET/lifebase.db" "$DATA_DIR/lifebase.db"
+if [ -d "$TARGET/files" ]; then
+    rm -rf "$DATA_DIR/files"
+    cp -a "$TARGET/files" "$DATA_DIR/files"
+    chown -R 10001:10001 "$DATA_DIR/files"
+fi
+
+echo "Starting again (migrations first)"
+compose up -d --no-build --wait
+echo "Restored $SNAPSHOT"

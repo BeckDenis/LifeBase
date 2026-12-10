@@ -1,0 +1,27 @@
+#!/bin/sh
+# Asks for the backup storage settings and writes /etc/lifebase/backup.env (root only).
+# Run once on the server: sudo lifebase-backup-setup
+# Nothing typed here is shown on screen or stored anywhere else on the server.
+set -eu
+
+printf 'R2 S3 endpoint (https://<account id>.r2.cloudflarestorage.com): '
+read -r endpoint
+printf 'Bucket name: '
+read -r bucket
+printf 'Access Key ID: '
+read -r key_id
+printf 'Secret Access Key (hidden): '
+stty -echo; read -r secret; stty echo; echo
+printf 'Restic repository password from the password manager (hidden): '
+stty -echo; read -r password; stty echo; echo
+
+install -d -m 700 /etc/lifebase
+umask 077
+cat > /etc/lifebase/backup.env <<CONF
+RESTIC_REPOSITORY=s3:${endpoint%/}/${bucket}
+RESTIC_PASSWORD=${password}
+AWS_ACCESS_KEY_ID=${key_id}
+AWS_SECRET_ACCESS_KEY=${secret}
+AWS_DEFAULT_REGION=auto
+CONF
+echo "Saved /etc/lifebase/backup.env"

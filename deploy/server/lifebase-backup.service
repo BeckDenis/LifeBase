@@ -1,0 +1,10 @@
+# Daily encrypted off-server backup (see /usr/local/bin/lifebase-backup).
+[Unit]
+Description=LifeBase: encrypted off-server backup
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/lifebase-backup

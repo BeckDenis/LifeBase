@@ -76,7 +76,7 @@ LifeBase/
   .env.example
   docker-compose.yml # migrate, backend, caddy; settings from an env file
   deploy/caddy/      # Caddyfile and the web image (website build + Caddy)
-  deploy/server/     # server configuration files (SSH, automatic updates, Docker repository)
+  deploy/server/     # server configuration and scripts (SSH, updates, Docker, backups, scheduled jobs)
   backend/           # Dockerfile at the top
     app/
       main.py
@@ -243,7 +243,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates. *(done; Docker installed; steps in `docs/SERVER.md`, config files in `deploy/server/`)*
    5. First release and the release process: migrations run as a separate step before the backend starts (never by several instances at once); where images are built (on the server or in GitHub Actions) and whether to deploy automatically after a merge are decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions). *(done; images built by GitHub Actions and pushed to GitHub Container Registry; deployment started by hand with `scripts/deploy.py`, so the server key stays off GitHub; a systemd timer runs `purge-deleted`)*
    6. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog); the privacy policy names where data is stored and which services receive it (hosting, backup storage). *(done; backup storage is added to the policy in step 7)*
-   7. Encrypted off-server backups with a stated retention period (a deleted account stays in old backups until they expire; the privacy policy says so and names the backup storage) and a tested restore.
+   7. Encrypted off-server backups with a stated retention period (a deleted account stays in old backups until they expire; the privacy policy says so and names the backup storage) and a tested restore. *(done; restic to a Cloudflare R2 bucket, daily, about three months; restore tested on the live server; `docs/SERVER.md`, section 10)*
    8. Monitoring: external `/health` check with alerts, alerts when a scheduled job (backup, `purge-deleted`) did not run, log rotation; Dependabot for Docker images.
 6. **Watchlist.**
    1. Watchlists and members: tables, API, a test that non-members have no access.
