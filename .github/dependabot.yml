@@ -34,3 +34,14 @@ updates:
     groups:
       npm-minor-and-patch:
         update-types: [minor, patch]
+
+  # Base images of the Docker images (backend/Dockerfile, deploy/caddy/Dockerfile).
+  - package-ecosystem: docker
+    directories: [/backend, /deploy/caddy]
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      docker-images:
+        patterns: ["*"]

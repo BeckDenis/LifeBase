@@ -93,7 +93,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Backend skeleton: FastAPI, database, migrations, tests, CI
 - [x] Authentication and users (Google sign-in)
 - [x] Website skeleton: React, translations, generated API client, sign-in, profile
-- [ ] VPS deployment, HTTPS, backups, monitoring
+- [x] VPS deployment, HTTPS, backups, monitoring
 - [ ] Watchlist: shared lists, invites, TMDB
 - [ ] Workouts: program, sets, statistics
 - [ ] PWA: install on a phone
@@ -202,7 +202,7 @@ Caddy issues its own certificate for `localhost`, so the browser warns about it 
 ```
 backend/    API, models, migrations, tests, Dockerfile
 web/        web app (PWA)
-deploy/     Caddy configuration and the web image
+deploy/     Caddy configuration, the web image and the server setup (docs/SERVER.md)
 android/    Android app (later)
 ios/        iOS app (later)
 seed/       demo data

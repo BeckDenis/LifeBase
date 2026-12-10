@@ -2,7 +2,7 @@
 
 This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started).
 
-> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion), the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections) and the Docker setup exist; the server and the data sections come next.
+> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion), the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections) the Docker setup and the production server (releases, backups, monitoring) exist; the data sections come next.
 
 ## 1. Overview
 
@@ -273,7 +273,7 @@ The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 
 The website's development server (Vite, http://localhost:5173) forwards every `/api` request to the backend (port 8000). The browser sees the website and the API on one origin, exactly as in production behind Caddy, so session cookies, the CSRF `Origin` check and the Google redirect work locally without CORS. Locally `PUBLIC_URL` is therefore the development server's address.
 
-## 8. Deployment 🚧
+## 8. Deployment ✅
 
 One VPS running Docker Compose (`docker-compose.yml`). The same file runs locally in Docker Desktop, which is the rehearsal for every release; there is no separate staging server.
 
@@ -296,7 +296,7 @@ flowchart LR
 - ✅ **Server.** A VPS in Europe (2 vCPU, 4 GB) with Ubuntu LTS; the domain's DNS points to it directly (no proxy in front, Caddy holds the certificates). Hardening: SSH by key only (no passwords, no root), a firewall that admits only SSH (rate limited), HTTP and HTTPS, daily automatic security updates with a nightly reboot when a kernel needs it. Docker publishes ports past the firewall, so only Caddy publishes any. Every step and the config files: [docs/SERVER.md](SERVER.md), `deploy/server/`.
 - ✅ **Releases.** GitHub Actions builds both images on every change to `main` and pushes them to GitHub Container Registry, tagged with the commit; the server never builds. `scripts/deploy.py` (run by hand from the administrator's machine, so the server key never goes to GitHub) copies the Compose file, records the release tag on the server and restarts the containers; deploying an older tag is the rollback. A systemd timer runs the daily purge of deleted accounts. Details: [docs/SERVER.md](SERVER.md).
 - ✅ **Backups.** Daily, encrypted on the server by restic and sent to a private Cloudflare R2 bucket (another company than the hosting provider); about three months of snapshots; the token is limited to that bucket and the server's addresses; the encryption password is also kept outside the server. A restore script saves the current state first, so a restore can be undone; the restore was tested on the live server. Details: [docs/SERVER.md](SERVER.md), section 10.
-- 🗓️ Monitoring: stage 5, step 8.
+- ✅ **Monitoring.** Healthchecks.io receives heartbeats: the server checks its own site through the public address every 5 minutes, and the daily backup and account purge report success or failure. A missing or failed heartbeat alerts the administrator in Telegram; a dead server is noticed because its heartbeats stop. Logs are size-capped. Details: [docs/SERVER.md](SERVER.md), section 11.
 
 If the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows. There are no microservices, queues or orchestrators: one backend serves thousands of users.
 
@@ -316,6 +316,7 @@ If the load ever grows, the steps are PostgreSQL and more backend containers beh
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
 | OVHcloud VPS in Europe, Cloudflare Registrar for the domain (DNS only) | Hetzner, netcup, regional providers; Cloudflare proxy | Most resources for the price among the compared providers; Compose makes moving easy; DNS-only keeps Caddy in charge of certificates and avoids depending on the proxy's reachability |
 | restic backups to Cloudflare R2 | Provider snapshots only, rsync to another server, Backblaze B2 | Encrypted before upload, deduplicated, with retention built in; R2's free tier and free downloads fit the size; a different company than the hosting provider |
+| Heartbeat monitoring with Healthchecks.io | An uptime service polling the site, own Telegram bot, scheduled GitHub Actions | One free service covers the site and the scheduled jobs and alerts in Telegram; a watcher outside the server notices when the server itself is gone; own bot on the same server could not report its own outage |
 | Caddy as the reverse proxy | nginx + certbot, Traefik | Automatic HTTPS certificates and renewal with no extra tools, a short readable configuration, HTTP/3 |
 | Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
 | Profile changes save at once, like phone settings | One Save button for the whole page | Nothing is lost by leaving the page, and it is how settings work on the phones the portal is mostly used on; only the free-text name has its own Save button |

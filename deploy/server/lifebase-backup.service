@@ -8,3 +8,4 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart=/usr/local/bin/lifebase-backup
+ExecStopPost=/usr/local/bin/lifebase-ping backup
