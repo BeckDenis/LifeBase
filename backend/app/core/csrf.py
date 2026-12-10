@@ -14,13 +14,12 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 from app.core.errors import error_response
-from app.core.security import ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE
+from app.core.security import ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, cookie_name
 from app.schemas.errors import ErrorCode
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-_SESSION_COOKIES = (ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE)
 
 
 def _origin(url: str | None) -> str | None:
@@ -32,14 +31,15 @@ def _origin(url: str | None) -> str | None:
     return f"{parts.scheme}://{parts.netloc}".lower()
 
 
-def is_cross_site(request: Request, public_url: str) -> bool:
+def is_cross_site(request: Request, settings: Settings) -> bool:
     """True if a cookie-authenticated request that changes data did not come from our site."""
     if request.method not in UNSAFE_METHODS or "authorization" in request.headers:
         return False
-    if not any(name in request.cookies for name in _SESSION_COOKIES):
+    names = (cookie_name(name, settings) for name in (ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE))
+    if not any(name in request.cookies for name in names):
         return False
     origin = _origin(request.headers.get("origin")) or _origin(request.headers.get("referer"))
-    return origin != _origin(public_url)
+    return origin != _origin(settings.public_url)
 
 
 def register_csrf_protection(app: FastAPI) -> None:
@@ -47,6 +47,6 @@ def register_csrf_protection(app: FastAPI) -> None:
     async def reject_cross_site_requests(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        if is_cross_site(request, get_settings().public_url):
+        if is_cross_site(request, get_settings()):
             return error_response(403, ErrorCode.CSRF_FAILED)
         return await call_next(request)

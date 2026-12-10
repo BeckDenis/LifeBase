@@ -8,6 +8,7 @@ endpoint is reachable without sign-in.
 from typing import Annotated
 
 from fastapi import Depends, Request, Response
+from fastapi.requests import HTTPConnection
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -23,7 +24,67 @@ from app.services.auth_sessions import InvalidTokenError, IssuedTokens, authenti
 # protected endpoints and generated clients know how to authenticate.
 # Web: an httpOnly cookie set by the server. Mobile apps: an "Authorization: Bearer" header.
 ACCESS_TOKEN_COOKIE = "access_token"
-cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
+REFRESH_TOKEN_COOKIE = "refresh_token"
+_HOST_ONLY_PREFIX = "__Host-"
+
+
+def is_https(settings: Settings) -> bool:
+    return settings.public_url.startswith("https://")
+
+
+def cookie_name(name: str, settings: Settings) -> str:
+    """The name a cookie of ours really has.
+
+    Over HTTPS every cookie gets the __Host- prefix. Browsers then accept it only from
+    this exact host, with Secure and Path=/, so a sibling subdomain (another project on
+    the same domain) can neither plant nor overwrite it. Local development over plain
+    HTTP cannot use the prefix and keeps the bare name.
+    """
+    return _HOST_ONLY_PREFIX + name if is_https(settings) else name
+
+
+def read_cookie(request: HTTPConnection, name: str) -> str | None:
+    return request.cookies.get(cookie_name(name, get_settings()))
+
+
+def set_cookie(response: Response, name: str, value: str, max_age: int, settings: Settings) -> None:
+    """Set one of our cookies: httpOnly (unreadable by scripts), SameSite=Lax (it still
+    comes back on top-level navigation, such as Google's redirect), Secure over HTTPS."""
+    response.set_cookie(
+        cookie_name(name, settings),
+        value,
+        max_age=max_age,
+        path="/",
+        secure=is_https(settings),
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def delete_cookie(response: Response, name: str, settings: Settings) -> None:
+    # A __Host- cookie is removed only by a Set-Cookie with the same attributes.
+    response.delete_cookie(
+        cookie_name(name, settings),
+        path="/",
+        secure=is_https(settings),
+        httponly=True,
+        samesite="lax",
+    )
+
+
+class _AccessTokenCookie(APIKeyCookie):
+    """The access token cookie under its real name (see cookie_name)."""
+
+    async def __call__(self, request: HTTPConnection) -> str | None:
+        return read_cookie(request, ACCESS_TOKEN_COOKIE)
+
+
+cookie_scheme = _AccessTokenCookie(
+    name=ACCESS_TOKEN_COOKIE,
+    scheme_name="APIKeyCookie",
+    description="Set by the server after sign-in; named __Host-access_token over HTTPS.",
+    auto_error=False,
+)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -65,36 +126,17 @@ def require_auth(
 # Endpoint parameter type for the signed-in user: `def handler(user: CurrentUser)`.
 CurrentUser = Annotated[User, Depends(require_auth)]
 
-# The refresh token is sent only to the auth endpoints that use it.
-REFRESH_TOKEN_COOKIE = "refresh_token"
-_ACCESS_COOKIE_PATH = "/api"
-_REFRESH_COOKIE_PATH = "/api/v1/auth"
-
 
 def set_session_cookies(response: Response, tokens: IssuedTokens, settings: Settings) -> None:
-    """Give a browser its session: httpOnly (unreadable by scripts), SameSite=Lax,
-    and Secure whenever the site is served over HTTPS."""
-    secure = settings.public_url.startswith("https://")
-    for name, value, expires_at, path in (
-        (ACCESS_TOKEN_COOKIE, tokens.access_token, tokens.access_expires_at, _ACCESS_COOKIE_PATH),
-        (
-            REFRESH_TOKEN_COOKIE,
-            tokens.refresh_token,
-            tokens.refresh_expires_at,
-            _REFRESH_COOKIE_PATH,
-        ),
+    """Give a browser its session cookies."""
+    for name, value, expires_at in (
+        (ACCESS_TOKEN_COOKIE, tokens.access_token, tokens.access_expires_at),
+        (REFRESH_TOKEN_COOKIE, tokens.refresh_token, tokens.refresh_expires_at),
     ):
-        response.set_cookie(
-            name,
-            value,
-            max_age=int((expires_at - utc_now()).total_seconds()),
-            path=path,
-            secure=secure,
-            httponly=True,
-            samesite="lax",
-        )
+        max_age = int((expires_at - utc_now()).total_seconds())
+        set_cookie(response, name, value, max_age, settings)
 
 
-def clear_session_cookies(response: Response) -> None:
-    response.delete_cookie(ACCESS_TOKEN_COOKIE, path=_ACCESS_COOKIE_PATH)
-    response.delete_cookie(REFRESH_TOKEN_COOKIE, path=_REFRESH_COOKIE_PATH)
+def clear_session_cookies(response: Response, settings: Settings) -> None:
+    for name in (ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE):
+        delete_cookie(response, name, settings)

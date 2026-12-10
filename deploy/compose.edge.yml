@@ -1,0 +1,16 @@
+# Server: connects the LifeBase website container to the shared Caddy of the server
+# (the infra repository), which owns ports 80 and 443 and forwards the LifeBase host
+# name to the alias below. The "edge" network is created by that shared Caddy, so it
+# runs first. scripts/deploy.py uses this file together with docker-compose.yml.
+
+services:
+  caddy:
+    networks:
+      default:
+      edge:
+        aliases:
+          - lifebase-web
+
+networks:
+  edge:
+    external: true

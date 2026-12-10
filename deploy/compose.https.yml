@@ -1,0 +1,22 @@
+# Local rehearsal (Docker Desktop): a small HTTPS front at https://localhost, in the
+# place of the server's shared Caddy. Caddy issues a local certificate for it, so the
+# browser shows a warning once. Use it together with docker-compose.yml:
+#   docker compose -f docker-compose.yml -f deploy/compose.https.yml --env-file .env.docker up --build -d
+
+services:
+  https:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "localhost", "--to", "caddy:80"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # The local certificate authority survives restarts.
+      - https_data:/data
+    depends_on:
+      caddy:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  https_data:
