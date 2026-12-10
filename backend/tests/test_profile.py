@@ -5,9 +5,10 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Role, User
+from app.models import Role, User, UserSection
 from tests.conftest import SignedInUser
 
 ME = "/api/v1/auth/me"
@@ -132,3 +133,123 @@ def test_openapi_documents_the_update(client: TestClient) -> None:
 
     assert operation["operationId"] == "update_current_user"
     assert {"200", "401", "422"} <= set(operation["responses"])
+
+
+def test_new_user_has_neutral_settings(client: TestClient, user_a: SignedInUser) -> None:
+    me = client.get(ME, headers=user_a.headers).json()
+
+    assert me["theme"] == "system"
+    assert me["default_avatar"] is None
+    # Nothing is imposed: the user chooses sections in onboarding or later.
+    assert me["enabled_sections"] == []
+    assert me["onboarding_completed_at"] is None
+
+
+def test_change_theme_and_avatar(
+    client: TestClient, db_session: Session, user_a: SignedInUser
+) -> None:
+    response = client.patch(
+        ME, json={"theme": "dark", "default_avatar": "avatar_07"}, headers=user_a.headers
+    )
+
+    assert response.status_code == 200
+    assert (response.json()["theme"], response.json()["default_avatar"]) == ("dark", "avatar_07")
+    user = reload(db_session, user_a)
+    assert (user.theme.value, user.default_avatar) == ("dark", "avatar_07")
+
+    cleared = client.patch(ME, json={"default_avatar": None}, headers=user_a.headers)
+    assert cleared.json()["default_avatar"] is None
+
+
+def test_enabled_sections_are_replaced_as_a_whole(
+    client: TestClient, db_session: Session, user_a: SignedInUser
+) -> None:
+    first = client.patch(
+        ME, json={"enabled_sections": ["workouts", "watchlist"]}, headers=user_a.headers
+    )
+    # Listed in the portal's order, whatever order was sent.
+    assert first.json()["enabled_sections"] == ["watchlist", "workouts"]
+
+    before = reload(db_session, user_a).updated_at
+    second = client.patch(ME, json={"enabled_sections": ["workouts"]}, headers=user_a.headers)
+    assert second.json()["enabled_sections"] == ["workouts"]
+    assert reload(db_session, user_a).updated_at > before
+
+    duplicates = client.patch(
+        ME, json={"enabled_sections": ["workouts", "workouts"]}, headers=user_a.headers
+    )
+    assert duplicates.json()["enabled_sections"] == ["workouts"]
+
+    empty = client.patch(ME, json={"enabled_sections": []}, headers=user_a.headers)
+    assert empty.json()["enabled_sections"] == []
+    assert reload(db_session, user_a).sections == []
+
+
+def test_onboarding_completion_keeps_the_first_moment(
+    client: TestClient, user_a: SignedInUser
+) -> None:
+    done = client.patch(ME, json={"onboarding_completed": True}, headers=user_a.headers)
+    moment = done.json()["onboarding_completed_at"]
+    assert moment is not None
+
+    again = client.patch(ME, json={"onboarding_completed": True}, headers=user_a.headers)
+    assert again.json()["onboarding_completed_at"] == moment
+
+    reset = client.patch(ME, json={"onboarding_completed": False}, headers=user_a.headers)
+    assert reset.json()["onboarding_completed_at"] is None
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({"theme": "purple"}, "theme"),
+        ({"theme": None}, "theme"),
+        ({"default_avatar": "fox"}, "default_avatar"),
+        ({"enabled_sections": ["notes"]}, "enabled_sections"),
+        ({"enabled_sections": None}, "enabled_sections"),
+        ({"enabled_sections": "workouts"}, "enabled_sections"),
+        ({"enabled_sections": ["workouts"] * 3}, "enabled_sections"),
+        ({"onboarding_completed": None}, "onboarding_completed"),
+        ({"onboarding_completed_at": "2026-01-01T00:00:00Z"}, "onboarding_completed_at"),
+    ],
+)
+def test_invalid_settings_are_rejected(
+    client: TestClient, user_a: SignedInUser, body: dict[str, Any], field: str
+) -> None:
+    response = client.patch(ME, json=body, headers=user_a.headers)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["details"][0]["loc"][:2] == ["body", field]
+    me = client.get(ME, headers=user_a.headers).json()
+    assert (me["theme"], me["enabled_sections"]) == ("system", [])
+
+
+def test_settings_are_per_user(
+    client: TestClient, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    client.patch(
+        ME,
+        json={
+            "theme": "dark",
+            "default_avatar": "avatar_02",
+            "enabled_sections": ["workouts"],
+            "onboarding_completed": True,
+        },
+        headers=user_a.headers,
+    )
+
+    b = client.get(ME, headers=user_b.headers).json()
+    assert b["theme"] == "system"
+    assert b["default_avatar"] is None
+    assert b["enabled_sections"] == []
+    assert b["onboarding_completed_at"] is None
+
+
+def test_deleting_a_user_deletes_their_sections(
+    client: TestClient, db_session: Session, user_a: SignedInUser
+) -> None:
+    client.patch(ME, json={"enabled_sections": ["workouts"]}, headers=user_a.headers)
+    db_session.delete(reload(db_session, user_a))
+    db_session.commit()
+
+    assert db_session.scalars(select(UserSection)).all() == []

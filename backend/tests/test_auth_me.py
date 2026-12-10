@@ -33,12 +33,18 @@ def test_me_with_bearer_token(
     response = make_client().get(ME, headers={"Authorization": f"Bearer {tokens.access_token}"})
 
     assert response.status_code == 200
-    assert response.json() == {
+    body = response.json()
+    assert body.pop("updated_at").endswith("Z")
+    assert body == {
         "id": str(user.id),
         "email": "demo@example.test",
         "display_name": "Demo User",
         "locale": "en",
         "role": "user",
+        "theme": "system",
+        "default_avatar": None,
+        "enabled_sections": [],
+        "onboarding_completed_at": None,
     }
 
 

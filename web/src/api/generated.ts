@@ -23,6 +23,29 @@ import type {
 import { http } from './http'
 import type { ErrorType } from './http'
 /**
+ * Codes of the default avatar pictures. Clients ship a picture for each code.
+ *
+ * The pictures may be redrawn without changing codes. New codes may be added (an
+ * additive API change); existing ones are never removed while installed apps exist.
+ */
+export type DefaultAvatar = (typeof DefaultAvatar)[keyof typeof DefaultAvatar]
+
+export const DefaultAvatar = {
+  avatar_01: 'avatar_01',
+  avatar_02: 'avatar_02',
+  avatar_03: 'avatar_03',
+  avatar_04: 'avatar_04',
+  avatar_05: 'avatar_05',
+  avatar_06: 'avatar_06',
+  avatar_07: 'avatar_07',
+  avatar_08: 'avatar_08',
+  avatar_09: 'avatar_09',
+  avatar_10: 'avatar_10',
+  avatar_11: 'avatar_11',
+  avatar_12: 'avatar_12',
+} as const
+
+/**
  * All error codes the API can return. Clients keep a translation for each.
  */
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
@@ -76,6 +99,24 @@ export const Locale = {
   ru: 'ru',
 } as const
 
+export type Theme = (typeof Theme)[keyof typeof Theme]
+
+export const Theme = {
+  system: 'system',
+  light: 'light',
+  dark: 'dark',
+} as const
+
+/**
+ * The portal's sections (mini-apps). Each user enables the ones they use.
+ */
+export type Section = (typeof Section)[keyof typeof Section]
+
+export const Section = {
+  watchlist: 'watchlist',
+  workouts: 'workouts',
+} as const
+
 /**
  * Fields the user may change in their own profile. Send only what changes.
  *
@@ -85,6 +126,13 @@ export const Locale = {
 export interface ProfileUpdate {
   display_name?: string | null
   locale?: Locale | null
+  theme?: Theme | null
+  /** A default avatar code; null removes the choice. */
+  default_avatar?: DefaultAvatar | null
+  /** The complete list of enabled sections; it replaces the current one. */
+  enabled_sections?: Section[] | null
+  /** true when the first-visit setup is finished. */
+  onboarding_completed?: boolean | null
 }
 
 /**
@@ -126,6 +174,14 @@ export interface UserResponse {
   display_name: string
   locale: Locale
   role: Role
+  theme: Theme
+  /** Code of the chosen default avatar picture; null if none is chosen. */
+  default_avatar: DefaultAvatar | null
+  /** Sections the user has turned on, in the portal's order; may be empty. */
+  enabled_sections: Section[]
+  /** When the first-visit setup was finished; null shows the setup. */
+  onboarding_completed_at: string | null
+  updated_at: string
 }
 
 export type FinishGoogleSignInParams = {
@@ -1047,7 +1103,7 @@ export const getUpdateCurrentUserUrl = () => {
 }
 
 /**
- * Change the signed-in user's display name or interface language.
+ * Change the signed-in user's profile settings. Fields left out stay as they are.
  * @summary Update Me
  */
 export const updateCurrentUser = async (
@@ -1114,7 +1170,7 @@ export type UpdateCurrentUserMutationError = ErrorType<ErrorResponse>
 export type UpdateCurrentUserMutationVariables = { data: ProfileUpdate }
 
 /**
- * Change the signed-in user's display name or interface language.
+ * Change the signed-in user's profile settings. Fields left out stay as they are.
  * @summary Update Me
  */
 export const useUpdateCurrentUser = <

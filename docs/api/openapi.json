@@ -413,7 +413,7 @@
           "auth"
         ],
         "summary": "Update Me",
-        "description": "Change the signed-in user's display name or interface language.",
+        "description": "Change the signed-in user's profile settings. Fields left out stay as they are.",
         "operationId": "update_current_user",
         "requestBody": {
           "content": {
@@ -480,6 +480,25 @@
   },
   "components": {
     "schemas": {
+      "DefaultAvatar": {
+        "type": "string",
+        "enum": [
+          "avatar_01",
+          "avatar_02",
+          "avatar_03",
+          "avatar_04",
+          "avatar_05",
+          "avatar_06",
+          "avatar_07",
+          "avatar_08",
+          "avatar_09",
+          "avatar_10",
+          "avatar_11",
+          "avatar_12"
+        ],
+        "title": "DefaultAvatar",
+        "description": "Codes of the default avatar pictures. Clients ship a picture for each code.\n\nThe pictures may be redrawn without changing codes. New codes may be added (an\nadditive API change); existing ones are never removed while installed apps exist."
+      },
       "ErrorBody": {
         "properties": {
           "code": {
@@ -621,6 +640,55 @@
                 "type": "null"
               }
             ]
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Theme"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_avatar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefaultAvatar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A default avatar code; null removes the choice."
+          },
+          "enabled_sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Section"
+                },
+                "type": "array",
+                "maxItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled Sections",
+            "description": "The complete list of enabled sections; it replaces the current one."
+          },
+          "onboarding_completed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding Completed",
+            "description": "true when the first-visit setup is finished."
           }
         },
         "additionalProperties": false,
@@ -652,6 +720,15 @@
           "assistant"
         ],
         "title": "Role"
+      },
+      "Section": {
+        "type": "string",
+        "enum": [
+          "watchlist",
+          "workouts"
+        ],
+        "title": "Section",
+        "description": "The portal's sections (mini-apps). Each user enables the ones they use."
       },
       "SessionResponse": {
         "properties": {
@@ -696,6 +773,15 @@
         "title": "SessionResponse",
         "description": "When the new tokens expire. Tokens themselves are included only for mobile apps;\nthe website gets them in httpOnly cookies that scripts cannot read."
       },
+      "Theme": {
+        "type": "string",
+        "enum": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "title": "Theme"
+      },
       "UserResponse": {
         "properties": {
           "id": {
@@ -716,6 +802,46 @@
           },
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "theme": {
+            "$ref": "#/components/schemas/Theme"
+          },
+          "default_avatar": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DefaultAvatar"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Code of the chosen default avatar picture; null if none is chosen."
+          },
+          "enabled_sections": {
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            },
+            "type": "array",
+            "title": "Enabled Sections",
+            "description": "Sections the user has turned on, in the portal's order; may be empty."
+          },
+          "onboarding_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Onboarding Completed At",
+            "description": "When the first-visit setup was finished; null shows the setup."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
           }
         },
         "type": "object",
@@ -724,7 +850,12 @@
           "email",
           "display_name",
           "locale",
-          "role"
+          "role",
+          "theme",
+          "default_avatar",
+          "enabled_sections",
+          "onboarding_completed_at",
+          "updated_at"
         ],
         "title": "UserResponse",
         "description": "The signed-in user's own profile."
