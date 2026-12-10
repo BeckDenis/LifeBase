@@ -8,7 +8,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 # Корень репозитория: backend/app/core/config.py -> три уровня вверх.
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -25,6 +27,26 @@ class Settings(BaseSettings):
     app_name: str = "LifeBase"
     # Окружение: development локально, production на сервере.
     app_env: Literal["development", "test", "production"] = "development"
+    # Адрес БД в формате SQLAlchemy. Для перехода на PostgreSQL меняется только он.
+    database_url: str = "sqlite:///data/lifebase.db"
+
+    @field_validator("database_url")
+    @classmethod
+    def _resolve_relative_sqlite_path(cls, value: str) -> str:
+        """Относительный путь к файлу SQLite считается от корня репозитория,
+        а не от папки, из которой запущена команда."""
+        url = make_url(value)
+        database = url.database
+        if (
+            url.get_backend_name() == "sqlite"
+            and database
+            and database != ":memory:"
+            and not Path(database).is_absolute()
+        ):
+            # Подставляем путь в исходную строку: при пересборке URL SQLAlchemy
+            # экранировала бы двоеточие диска Windows (C: -> C%3A).
+            return value.replace(database, (REPO_ROOT / database).as_posix(), 1)
+        return value
 
 
 @lru_cache
