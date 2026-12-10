@@ -32,7 +32,9 @@
     "loading": "Loading…",
     "retry": "Try again",
     "back": "Back",
-    "next": "Next"
+    "next": "Next",
+    "save": "Save",
+    "cancel": "Cancel"
   },
   "theme": {
     "label": "Theme",
@@ -52,7 +54,20 @@
   "profile": {
     "displayName": "Display name",
     "avatar": "Avatar",
-    "avatarOption": "Avatar {{number}}"
+    "avatarOption": "Avatar {{number}}",
+    "identityTitle": "Name and avatar",
+    "uploadAvatar": "Upload a picture",
+    "removeAvatar": "Remove picture",
+    "avatarHint": "JPEG, PNG or WebP up to 5 MB. It is cut to a square. Or choose one of the pictures below.",
+    "appearanceTitle": "Language and theme",
+    "sectionsTitle": "Sections",
+    "sectionsHint": "Turned-on sections appear in the menu and on the home page. Turning one off keeps its data.",
+    "accountTitle": "Account",
+    "signedInAs": "Signed in as {{email}}",
+    "deleteTitle": "Delete account",
+    "deleteText": "The account and all its data are deleted 30 days later. Until then you can cancel by signing in again.",
+    "deleteConfirm": "Type your email to confirm",
+    "deleteAccount": "Delete account"
   },
   "onboarding": {
     "step": "Step {{current}} of {{total}}",
@@ -68,7 +83,8 @@
   "deletion": {
     "pendingTitle": "Your account is scheduled for deletion",
     "pendingText": "Your account and all its data will be deleted on {{date}}. Until then you can cancel the deletion and keep using the portal.",
-    "cancel": "Cancel deletion"
+    "cancel": "Cancel deletion",
+    "scheduled": "Your account will be deleted on {{date}}. To cancel, sign in again before then."
   },
   "privacy": {
     "title": "Privacy policy",

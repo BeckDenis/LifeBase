@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 import {
   getGetCurrentUserQueryKey,
   useGetCurrentUser,
+  useSignOut,
   useUpdateCurrentUser,
   type UserResponse,
 } from '@/api/generated'
 import { ApiError } from '@/api/http'
 
-/** Address that starts Google sign-in: a full page navigation, not an API call. */
 /** Query parameter the backend adds when Google sign-in fails (the error code). */
 export const SIGN_IN_ERROR_PARAM = 'sign_in_error'
 
+/** Address that starts Google sign-in: a full page navigation, not an API call. */
 export const GOOGLE_SIGN_IN_URL = '/api/v1/auth/google/start'
 
 /** The signed-in user's profile; fails with 401 for visitors. */
@@ -43,4 +45,35 @@ export function useStoreProfile(): (user: UserResponse) => void {
 export function useSaveProfile() {
   const store = useStoreProfile()
   return useUpdateCurrentUser({ mutation: { onSuccess: store } })
+}
+
+/**
+ * Forgets everything cached for this user and opens the welcome screen.
+ * `state` is passed to the welcome screen (for example the deletion date).
+ */
+export function useLeavePortal(): (state?: WelcomeState) => void {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  return (state) => {
+    queryClient.clear()
+    void navigate('/welcome', { replace: true, state })
+  }
+}
+
+/** What the welcome screen may be told by the page that sent the user there. */
+export interface WelcomeState {
+  deletionScheduledAt?: string
+}
+
+/** Signs out; the welcome screen opens even if the server could not be reached. */
+export function useSignOutAndLeave() {
+  const leave = useLeavePortal()
+  return useSignOut({ mutation: { onSettled: () => leave() } })
+}
+
+/** A date in the user's language, e.g. "February 1, 2026". */
+export function formatLongDate(language: string, iso: string): string {
+  return new Intl.DateTimeFormat(language, { dateStyle: 'long' }).format(
+    new Date(iso),
+  )
 }

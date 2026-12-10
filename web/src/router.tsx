@@ -7,6 +7,7 @@ import { NotFoundPage } from '@/pages/NotFoundPage'
 import { OnboardingRoute } from '@/pages/OnboardingPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
+import { ProfilePage } from '@/pages/ProfilePage'
 
 export const routes: RouteObject[] = [
   // Open to everyone.
@@ -31,7 +32,7 @@ export const routes: RouteObject[] = [
           },
           {
             path: 'profile',
-            element: <PlaceholderPage titleKey="nav.profile" />,
+            element: <ProfilePage />,
           },
           { path: '*', element: <NotFoundPage /> },
         ],
