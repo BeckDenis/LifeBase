@@ -28,6 +28,21 @@ class ErrorCode(StrEnum):
     # Any other HTTP error that has no dedicated code yet.
     HTTP_ERROR = "http_error"
 
+    # Sign-in. The callback redirects the browser to the site with ?sign_in_error=<code>.
+    # Google sign-in is not configured on this server (no client or SECRET_KEY).
+    SIGN_IN_UNAVAILABLE = "sign_in_unavailable"
+    # The user cancelled on Google's page.
+    SIGN_IN_CANCELLED = "sign_in_cancelled"
+    # Expired or forged attempt, or Google did not confirm it. Starting again helps.
+    SIGN_IN_FAILED = "sign_in_failed"
+    EMAIL_NOT_VERIFIED = "email_not_verified"
+    # This email may not sign up (registration mode and allow-list).
+    REGISTRATION_CLOSED = "registration_closed"
+    # The account was disabled by an administrator.
+    ACCOUNT_DISABLED = "account_disabled"
+    # The email belongs to a user linked to another Google account.
+    ACCOUNT_CONFLICT = "account_conflict"
+
 
 class ErrorDetail(BaseModel):
     """One problem in the request, for example a missing or invalid field."""

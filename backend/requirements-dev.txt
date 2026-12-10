@@ -7,7 +7,5 @@ pytest==9.2.0
 pytest-cov==7.1.0
 # Static type checker: finds type errors without running the code. Settings in pyproject.toml.
 mypy==2.4.1
-# HTTP client used by FastAPI's TestClient to send requests to the app in tests.
-httpx==0.29.0
 # Git hooks: gitleaks (secrets) and ruff (lint, format) before commit, tests before push.
 pre-commit==4.7.0

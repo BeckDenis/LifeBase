@@ -147,7 +147,7 @@ cp .env.example .env  # необязательно
 - Все проверки по всем файлам: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
 - Новая миграция после изменения моделей: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "описание"`
 
-### Управление пользователями
+### Управление пользователями и вход
 
 Страницы публичной регистрации нет: доступом управляет администратор с помощью скрипта (он работает с той же базой `DATABASE_URL`, что и сервер; сначала примените миграции).
 
@@ -158,6 +158,8 @@ cp .env.example .env  # необязательно
 .\.venv\Scripts\python.exe scripts\manage_users.py list
 .\.venv\Scripts\python.exe scripts\manage_users.py --help                        # все команды
 ```
+
+Чтобы войти локально, создайте OAuth-клиент Google и заполните в `.env` значения `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` (см. `.env.example`), создайте себя администратором со своим адресом Google, запустите сервер и откройте http://localhost:8000/api/v1/auth/google/start (именно `localhost`, а не `127.0.0.1`). После входа http://localhost:8000/api/v1/auth/me покажет ваш профиль.
 
 ## Структура репозитория
 
