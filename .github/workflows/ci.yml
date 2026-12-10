@@ -39,10 +39,12 @@ jobs:
 
       # gitleaks is skipped here: the hook scans only staged changes,
       # the full history is scanned by the "secrets" job below.
+      # mypy is skipped here: it needs the project's dependencies,
+      # so it runs in the "tests" jobs below.
       - name: Run hooks on all files
         run: pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP: gitleaks
+          SKIP: gitleaks,mypy
 
   tests:
     name: Tests (Python ${{ matrix.python-version }})
@@ -64,6 +66,11 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r backend/requirements-dev.txt
+
+      # Type check settings live in backend/pyproject.toml.
+      - name: Type check (mypy)
+        working-directory: backend
+        run: python -m mypy --config-file pyproject.toml
 
       # Coverage settings and the minimum threshold live in backend/pyproject.toml.
       - name: Run tests with coverage

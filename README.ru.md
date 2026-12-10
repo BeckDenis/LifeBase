@@ -63,7 +63,7 @@ flowchart LR
 | База данных | SQLite (с возможностью перехода на PostgreSQL) |
 | Веб | React, TypeScript, Vite, PWA |
 | Тесты | pytest с покрытием (pytest-cov), Vitest |
-| Качество кода | pre-commit, ruff, gitleaks |
+| Качество кода | pre-commit, ruff, mypy (строгий режим), gitleaks |
 | Развёртывание | Docker Compose, Caddy |
 | Внешние сервисы | TMDB API, Claude API (ассистент) |
 | Мобильные клиенты | Android, затем iOS (технология выбирается перед началом этапа) |

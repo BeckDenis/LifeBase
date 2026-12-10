@@ -68,7 +68,7 @@ LifeBase/
 ├── backend/
 │   ├── requirements.txt        Runtime dependencies (pinned)
 │   ├── requirements-dev.txt    + test and tooling dependencies
-│   ├── pyproject.toml          pytest and coverage settings (threshold)
+│   ├── pyproject.toml          pytest, coverage (threshold) and mypy settings
 │   ├── alembic.ini             Alembic settings (ASCII only)
 │   ├── app/
 │   │   ├── main.py             Creates the FastAPI app, mounts routers under /api/v1
@@ -81,7 +81,7 @@ LifeBase/
 │   │   └── services/           🗓️ Business logic, external APIs, bulk operations
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
-├── scripts/                    Helper scripts (test runner for the pre-push hook)
+├── scripts/                    Helper scripts (runs hooks with the project's .venv)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document and future design notes
 ├── web/, android/, ios/        🗓️ Clients
@@ -169,9 +169,9 @@ The repository itself is written in English; a pre-commit hook rejects Cyrillic 
 ```mermaid
 flowchart LR
     Dev[Change on a branch] --> Commit{git commit}
-    Commit -->|pre-commit hooks:<br/>gitleaks, ruff, english-only,<br/>file hygiene| Push{git push}
+    Commit -->|pre-commit hooks:<br/>gitleaks, ruff, mypy,<br/>english-only, file hygiene| Push{git push}
     Push -->|pre-push hook: tests| PR[Pull request]
-    PR --> CI[CI on GitHub:<br/>lint, tests 3.12 and 3.14,<br/>gitleaks full history]
+    PR --> CI[CI on GitHub:<br/>lint, mypy and tests 3.12 and 3.14,<br/>gitleaks full history]
     CI -->|all green| Review[Author approves]
     Review --> Merge[Squash merge into main]
 ```
@@ -180,10 +180,10 @@ Each layer catches problems as early and as cheaply as possible:
 
 | Layer | Where | What it checks |
 |---|---|---|
-| pre-commit hooks | Developer machine, on commit | Secrets (gitleaks), lint and format (ruff), English-only text, line endings, large files |
+| pre-commit hooks | Developer machine, on commit | Secrets (gitleaks), lint and format (ruff), strict type check (mypy), English-only text, line endings, large files |
 | pre-push hook | Developer machine, on push | Backend tests |
 | Push protection | GitHub, on push | Known secret formats |
-| CI | GitHub Actions, on every PR | All hooks on all files, tests on the minimum and current Python with a coverage threshold, secret scan of the full history |
+| CI | GitHub Actions, on every PR | All hooks on all files, type check and tests on the minimum and current Python with a coverage threshold, secret scan of the full history |
 | Branch protection | GitHub, on merge | `main` changes only through a PR with all CI checks green, also for the owner |
 
 Supporting decisions: CI has read-only permissions and pins third-party actions to commit SHAs; Dependabot proposes dependency updates weekly; secret scanning watches the public repository.

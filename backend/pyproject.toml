@@ -16,3 +16,16 @@ branch = true
 fail_under = 90
 show_missing = true
 skip_covered = true
+
+# Static type checking (mypy). Runs before commit and in CI:
+#   python -m mypy --config-file backend/pyproject.toml
+[tool.mypy]
+python_version = "3.12"
+files = ["app", "tests", "migrations"]
+# Resolve "import app" from backend/, like pytest does.
+mypy_path = "."
+explicit_package_bases = true
+# Strict mode: every function has type annotations, no implicit Any.
+strict = true
+# Understands Pydantic models (settings, schemas) precisely.
+plugins = ["pydantic.mypy"]
