@@ -26,5 +26,13 @@
     ],
     "import/no-named-as-default-member": "off"
   },
-  "ignorePatterns": ["dist", "coverage", "src/api/generated.ts"]
+  "ignorePatterns": ["dist", "coverage", "src/api/generated.ts"],
+  "overrides": [
+    {
+      "files": ["src/components/ui/**"],
+      "rules": {
+        "react/only-export-components": "off"
+      }
+    }
+  ]
 }

@@ -5,6 +5,37 @@
   "language": {
     "native": "English"
   },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "profile": "Profile"
+  },
+  "home": {
+    "title": "Today"
+  },
+  "sections": {
+    "watchlist": {
+      "title": "Watchlist",
+      "summary": "Movies, series and anime to watch together."
+    },
+    "workouts": {
+      "title": "Workouts",
+      "summary": "Your program, sets, body weight and progress."
+    }
+  },
+  "common": {
+    "comingSoon": "This page is coming soon."
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "home": "Go to the home page"
+  },
   "errors": {
     "bad_request": "The request could not be processed.",
     "not_authenticated": "Please sign in to continue.",
