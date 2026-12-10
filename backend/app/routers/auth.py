@@ -2,7 +2,8 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, UploadFile
+from fastapi import APIRouter, Depends, Query, Response, UploadFile
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
@@ -11,7 +12,14 @@ from app.core.errors import ApiError
 from app.core.security import CurrentUser, clear_session_cookies
 from app.core.storage import FileStorage, get_storage
 from app.schemas.errors import ErrorCode, ErrorResponse
-from app.schemas.users import DeletionRequest, DeletionScheduled, ProfileUpdate, UserResponse
+from app.schemas.users import (
+    DeletionRequest,
+    DeletionScheduled,
+    ProfileUpdate,
+    Username,
+    UsernameAvailability,
+    UserResponse,
+)
 from app.services.account_deletion import EmailMismatchError, cancel_deletion, request_deletion
 from app.services.avatars import (
     MAX_UPLOAD_BYTES,
@@ -20,6 +28,12 @@ from app.services.avatars import (
     set_uploaded_avatar,
 )
 from app.services.profile import set_enabled_sections, set_onboarding_completed
+from app.services.usernames import (
+    UsernameChangeTooSoonError,
+    UsernameTakenError,
+    change_username,
+    is_available,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -30,7 +44,18 @@ def get_me(user: CurrentUser) -> UserResponse:
     return UserResponse.model_validate(user)
 
 
-@router.patch("/me", response_model=UserResponse, operation_id="update_current_user")
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+    operation_id="update_current_user",
+    responses={
+        409: {
+            "model": ErrorResponse,
+            "description": "Nickname taken or changed too recently "
+            "(codes: username_taken, username_change_too_soon)",
+        }
+    },
+)
 def update_me(
     changes: ProfileUpdate,
     user: CurrentUser,
@@ -39,6 +64,15 @@ def update_me(
 ) -> UserResponse:
     """Change the signed-in user's profile settings. Fields left out stay as they are."""
     values = changes.model_dump(exclude_unset=True)
+    username = values.pop("username", None)
+    if username is not None:
+        # Before onboarding is marked complete, so a nickname chosen there is free.
+        try:
+            change_username(db, user, username)
+        except UsernameTakenError:
+            raise ApiError(409, ErrorCode.USERNAME_TAKEN) from None
+        except UsernameChangeTooSoonError:
+            raise ApiError(409, ErrorCode.USERNAME_CHANGE_TOO_SOON) from None
     sections = values.pop("enabled_sections", None)
     completed = values.pop("onboarding_completed", None)
     if values.get("default_avatar") is not None:
@@ -50,8 +84,27 @@ def update_me(
         set_enabled_sections(db, user, sections)
     if completed is not None:
         set_onboarding_completed(user, completed=completed)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another request took the same nickname a moment earlier.
+        db.rollback()
+        raise ApiError(409, ErrorCode.USERNAME_TAKEN) from None
     return UserResponse.model_validate(user)
+
+
+@router.get(
+    "/username-availability",
+    response_model=UsernameAvailability,
+    operation_id="check_username_availability",
+)
+def check_username(
+    username: Annotated[Username, Query()],
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> UsernameAvailability:
+    """Whether the signed-in user could take this nickname (format errors: 422)."""
+    return UsernameAvailability(username=username, available=is_available(db, username, user))
 
 
 @router.post(

@@ -39,6 +39,8 @@ def test_me_with_bearer_token(
         "id": str(user.id),
         "email": "demo@example.test",
         "display_name": "Demo User",
+        "username": user.username,
+        "username_change_available_at": None,
         "locale": "en",
         "role": "user",
         "theme": "system",

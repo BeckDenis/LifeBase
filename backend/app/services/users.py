@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.models import AllowedEmail, Role, User
 from app.models.user import normalize_email
 from app.services.auth_sessions import revoke_user_sessions
+from app.services.usernames import suggest_username
 
 # A practical check, not full RFC 5322: one "@", no spaces, a dot in the domain.
 # The sign-in provider confirms the real address later.
@@ -53,7 +54,12 @@ def create_admin(session: Session, email: str, display_name: str) -> User:
         raise UserAdminError("invalid_display_name")
     if get_user_by_email(session, email) is not None:
         raise UserAdminError("user_exists")
-    user = User(email=email, display_name=display_name, role=Role.ADMIN)
+    user = User(
+        email=email,
+        display_name=display_name,
+        username=suggest_username(session, display_name),
+        role=Role.ADMIN,
+    )
     session.add(user)
     session.flush()
     return user

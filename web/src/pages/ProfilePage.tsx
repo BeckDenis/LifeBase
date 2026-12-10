@@ -8,6 +8,7 @@ import {
   type Locale,
 } from '@/api/generated'
 import {
+  formatLongDate,
   useCurrentUser,
   useLeavePortal,
   useSaveProfile,
@@ -33,8 +34,11 @@ import {
   AVATAR_MAX_BYTES,
   AVATAR_TYPES,
   DISPLAY_NAME_MAX_LENGTH,
+  normalizeUsername,
 } from '@/profile/limits'
 import { UserAvatar } from '@/profile/UserAvatar'
+import { UsernameField } from '@/profile/UsernameField'
+import { useUsernameStatus } from '@/profile/usernameStatus'
 import { THEME_MODES, type ThemeMode } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 
@@ -69,7 +73,53 @@ function ProfileCard({
   )
 }
 
-/** Name and avatar: a default picture or an uploaded one. */
+/** The nickname: changed with its own Save button, at most once in 30 days. */
+function UsernameForm() {
+  const { t, i18n } = useTranslation()
+  const user = useCurrentUser()
+  const save = useSaveProfile()
+  const [username, setUsername] = useState(user.username)
+  const status = useUsernameStatus(username, user.username)
+  const lockedUntil = user.username_change_available_at
+  const hint = lockedUntil
+    ? t('username.changeAvailableAt', {
+        date: formatLongDate(i18n.language, lockedUntil),
+      })
+    : t('username.changeLimit')
+
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(event) => {
+        event.preventDefault()
+        save.mutate({ data: { username: normalizeUsername(username) } })
+      }}
+    >
+      <UsernameField
+        id="username"
+        value={username}
+        status={status}
+        onChange={setUsername}
+        disabled={Boolean(lockedUntil)}
+        hint={hint}
+        action={
+          <Button
+            type="submit"
+            disabled={save.isPending || status !== 'available'}
+          >
+            {t('common.save')}
+          </Button>
+        }
+      />
+      {status === 'available' ? (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      ) : null}
+      <Problem error={save.error} />
+    </form>
+  )
+}
+
+/** Name, nickname and avatar: a default picture or an uploaded one. */
 function IdentityCard() {
   const { t } = useTranslation()
   const user = useCurrentUser()
@@ -124,6 +174,8 @@ function IdentityCard() {
           </Button>
         </div>
       </form>
+
+      <UsernameForm />
 
       <div className="space-y-3">
         <p className="text-sm font-medium">{t('profile.avatar')}</p>

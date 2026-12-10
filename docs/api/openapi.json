@@ -566,6 +566,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Nickname taken or changed too recently (codes: username_taken, username_change_too_soon)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -576,6 +586,93 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/auth/username-availability": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Check Username",
+        "description": "Whether the signed-in user could take this nickname (format errors: 422).",
+        "operationId": "check_username_availability",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "username",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_]{3,30}$",
+              "description": "Latin letters, digits and underscores, 3-30 characters; case is ignored.",
+              "examples": [
+                "anna_smith"
+              ],
+              "title": "Username"
+            },
+            "description": "Latin letters, digits and underscores, 3-30 characters; case is ignored."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsernameAvailability"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request (code: validation_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (code: internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (code: not_authenticated)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account scheduled for deletion (code: account_pending_deletion)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/auth/me/deletion": {
@@ -1021,7 +1118,9 @@
           "account_pending_deletion",
           "email_mismatch",
           "file_too_large",
-          "unsupported_image"
+          "unsupported_image",
+          "username_taken",
+          "username_change_too_soon"
         ],
         "title": "ErrorCode",
         "description": "All error codes the API can return. Clients keep a translation for each."
@@ -1107,6 +1206,23 @@
               }
             ],
             "title": "Display Name"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_]{3,30}$",
+                "description": "Latin letters, digits and underscores, 3-30 characters; case is ignored.",
+                "examples": [
+                  "anna_smith"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username",
+            "description": "A new nickname. Free while onboarding; afterwards at most once in 30 days (see username_change_available_at)."
           },
           "locale": {
             "anyOf": [
@@ -1274,6 +1390,24 @@
             "type": "string",
             "title": "Display Name"
           },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "Unique nickname in lower case, shown to other people next to the name."
+          },
+          "username_change_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username Change Available At",
+            "description": "From when the nickname can be changed again; null if it can be now."
+          },
           "locale": {
             "$ref": "#/components/schemas/Locale"
           },
@@ -1352,6 +1486,8 @@
           "id",
           "email",
           "display_name",
+          "username",
+          "username_change_available_at",
           "locale",
           "role",
           "theme",
@@ -1364,6 +1500,26 @@
         ],
         "title": "UserResponse",
         "description": "The signed-in user's own profile."
+      },
+      "UsernameAvailability": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "The nickname as it would be stored (lower case)."
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Free for this user; their own nickname counts as free."
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "available"
+        ],
+        "title": "UsernameAvailability"
       }
     },
     "securitySchemes": {

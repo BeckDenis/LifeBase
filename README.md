@@ -28,7 +28,7 @@ A portal for personal and shared use: watchlists shared by invitation and person
 **Accounts**
 - Sign-in with Google; no passwords are stored. A privacy policy in both languages.
 - A short first-visit setup (name, avatar, language, theme, sections) that can be skipped.
-- Profile: display name, avatar (a default picture or your own photo), language, light or dark theme, and the sections you use; changes save at once.
+- Profile: display name, a unique nickname others see, avatar (a default picture or your own photo), language, light or dark theme, and the sections you use; changes save at once.
 - Each user turns on the sections they need; the menu and the home page show only those.
 - Account deletion with a 30-day grace period, cancelled by signing in again.
 - Sessions can be ended at once: signing out or disabling a user takes effect immediately.

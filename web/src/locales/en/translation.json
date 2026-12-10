@@ -55,7 +55,7 @@
     "displayName": "Display name",
     "avatar": "Avatar",
     "avatarOption": "Avatar {{number}}",
-    "identityTitle": "Name and avatar",
+    "identityTitle": "Name, nickname and avatar",
     "uploadAvatar": "Upload a picture",
     "removeAvatar": "Remove picture",
     "avatarHint": "JPEG, PNG or WebP up to 5 MB. It is cut to a square. Or choose one of the pictures below.",
@@ -68,6 +68,16 @@
     "deleteText": "The account and all its data are deleted 30 days later. Until then you can cancel by signing in again.",
     "deleteConfirm": "Type your email to confirm",
     "deleteAccount": "Delete account"
+  },
+  "username": {
+    "label": "Nickname",
+    "rules": "3–30 Latin letters, digits or underscores.",
+    "checking": "Checking…",
+    "available": "This nickname is free.",
+    "taken": "This nickname is taken.",
+    "onboardingHint": "Unique, so people can tell who is who. You can change it later in the profile.",
+    "changeLimit": "Unique, so people can tell who is who. It can be changed once every 30 days.",
+    "changeAvailableAt": "You can change your nickname again on {{date}}."
   },
   "onboarding": {
     "step": "Step {{current}} of {{total}}",
@@ -142,6 +152,8 @@
     "account_pending_deletion": "Your account is scheduled for deletion. Cancel the deletion to use the portal again.",
     "email_mismatch": "This is not the email of your account.",
     "file_too_large": "The file is too large. The limit is 5 MB.",
-    "unsupported_image": "This file is not a supported picture. Use JPEG, PNG or WebP."
+    "unsupported_image": "This file is not a supported picture. Use JPEG, PNG or WebP.",
+    "username_taken": "This nickname is taken. Choose another one.",
+    "username_change_too_soon": "The nickname was changed recently. Try again later."
   }
 }

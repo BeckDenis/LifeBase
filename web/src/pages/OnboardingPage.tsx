@@ -21,7 +21,9 @@ import {
   SUPPORTED_LOCALES,
 } from '@/i18n/locale'
 import { DefaultAvatarPicker } from '@/profile/DefaultAvatarPicker'
-import { DISPLAY_NAME_MAX_LENGTH } from '@/profile/limits'
+import { DISPLAY_NAME_MAX_LENGTH, normalizeUsername } from '@/profile/limits'
+import { UsernameField } from '@/profile/UsernameField'
+import { useUsernameStatus } from '@/profile/usernameStatus'
 import { THEME_MODES } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 
@@ -53,6 +55,8 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
   const { mode, setMode } = useTheme()
   const [step, setStep] = useState(0)
   const [name, setName] = useState(user.display_name)
+  const [username, setUsername] = useState(user.username)
+  const usernameStatus = useUsernameStatus(username, user.username)
   const [avatar, setAvatar] = useState(user.default_avatar)
   const [sections, setSections] = useState<Section[]>(user.enabled_sections)
   const save = useSaveProfile()
@@ -69,6 +73,10 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
     }
     if (name.trim()) {
       changes.display_name = name.trim()
+    }
+    if (usernameStatus === 'available') {
+      // Only a nickname known to be free, so skipping never fails on a typo.
+      changes.username = normalizeUsername(username)
     }
     if (avatar && !user.avatar_url) {
       changes.default_avatar = avatar
@@ -119,6 +127,13 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
                 {t('onboarding.nameHint')}
               </p>
             </div>
+            <UsernameField
+              id="username"
+              value={username}
+              status={usernameStatus}
+              onChange={setUsername}
+              hint={t('username.onboardingHint')}
+            />
             <div className="space-y-2">
               <p className="text-sm font-medium">{t('profile.avatar')}</p>
               <DefaultAvatarPicker selected={avatar} onSelect={setAvatar} />

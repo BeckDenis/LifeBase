@@ -18,6 +18,7 @@ from app.models import AllowedEmail, Provider, User, UserIdentity
 from app.models.user import normalize_email
 from app.schemas.errors import ErrorCode
 from app.services.google_oidc import SignInError
+from app.services.usernames import suggest_username
 from app.services.users import DISPLAY_NAME_MAX_LENGTH, get_user_by_email
 
 RegistrationMode = Literal["allowlist", "invite", "open"]
@@ -71,7 +72,12 @@ def resolve_user(
             # Same email, but a different account at this provider is already linked.
             raise SignInError(ErrorCode.ACCOUNT_CONFLICT)
     elif _may_register(session, email, mode):
-        user = User(email=email, display_name=_display_name(name, email))
+        display_name = _display_name(name, email)
+        user = User(
+            email=email,
+            display_name=display_name,
+            username=suggest_username(session, display_name),
+        )
         session.add(user)
     else:
         raise SignInError(ErrorCode.REGISTRATION_CLOSED)
