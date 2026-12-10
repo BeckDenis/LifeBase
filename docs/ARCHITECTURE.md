@@ -89,10 +89,11 @@ LifeBase/
 │   ├── .node-version           Node.js version (26 LTS)
 │   ├── .oxlintrc.json          Lint rules (oxlint, type-aware)
 │   ├── vite.config.ts          Build, dev server and test settings (coverage threshold)
+│   ├── orval.config.ts         API client generation from docs/api/openapi.json
 │   └── src/                    Application code; tests next to the code (*.test.tsx)
-├── scripts/                    Entry points: manage_users.py (users and allow-list), run_in_venv.py and run_in_web.py (hooks)
+├── scripts/                    Entry points: manage_users.py (users and allow-list), export_openapi.py (API schema), run_in_venv.py and run_in_web.py (hooks)
 ├── seed/                       Made-up demo data only
-├── docs/                       This document and future design notes
+├── docs/                       This document, design notes and api/openapi.json (the API contract)
 ├── android/, ios/              🗓️ Native clients
 └── private/, data/             Excluded from Git: real import data, local notes, local database
 ```
@@ -225,6 +226,13 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 
 The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 
+### Website and the API
+
+- The OpenAPI schema is committed as `docs/api/openapi.json`, written by `scripts/export_openapi.py`. A backend test fails when the file no longer matches the code, so the contract cannot drift silently. The schema's title and version are constants, not settings, so it is identical on every machine.
+- The website's client (`web/src/api/generated.ts`) is generated from that file by orval: one typed function and one TanStack Query hook per operation. CI regenerates it and fails if the committed file differs. Android and iOS clients will be generated from the same file.
+- Every request goes through `web/src/api/http.ts`: it sends the session cookies, turns error answers into `ApiError` with the code from the API (clients translate codes), and on `401` refreshes the session once and repeats the request. Refreshes are serialized within a tab and across tabs (Web Locks API): the backend rotates the refresh token on each use and revokes the session when a replaced token comes back, so parallel refreshes would sign the user out.
+- TanStack Query caches server data and retries only network and server failures (5xx), never client errors (4xx).
+
 ### Local development
 
 The website's development server (Vite, http://localhost:5173) forwards every `/api` request to the backend (port 8000). The browser sees the website and the API on one origin, exactly as in production behind Caddy, so session cookies, the CSRF `Origin` check and the Google redirect work locally without CORS. Locally `PUBLIC_URL` is therefore the development server's address.
@@ -248,6 +256,7 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | oxlint + Prettier for the website | ESLint | The official Vite template uses oxlint; it is much faster and checks types through the TypeScript 7 compiler, which typescript-eslint does not support yet |
+| orval + TanStack Query for the web client | openapi-typescript + openapi-fetch, hey-api; hand-written fetch code | Typed functions and React hooks generated from the schema; the popular alternatives use TypeScript's compiler API, which TypeScript 7 no longer provides |
 | Monorepo | One repository per client | Shared history, one CI, API and clients change together |
 | One VPS with Docker Compose | Kubernetes, serverless | Matches the scale; simple to run, back up and restore |
 | PR-only `main` with CI and squash merge | Direct commits | Every change on `main` is reviewed, tested and easy to read in history |

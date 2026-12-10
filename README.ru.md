@@ -66,7 +66,7 @@ flowchart LR
 |---|---|
 | Бэкенд | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, httpx2 |
 | База данных | SQLite (с возможностью перехода на PostgreSQL) |
-| Веб | React, TypeScript 7, Vite, PWA |
+| Веб | React, TypeScript 7, Vite, TanStack Query, клиент API генерируется orval, PWA |
 | Тесты | pytest с покрытием (pytest-cov), Vitest |
 | Качество кода | pre-commit, ruff, mypy (строгий режим), oxlint (с учётом типов), Prettier, gitleaks |
 | Развёртывание | Docker Compose, Caddy |
@@ -159,6 +159,7 @@ npm --prefix web run dev  # во втором терминале
 
 Полезные команды:
 - Все проверки по всем файлам: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
+- После изменения API: `.\.venv\Scripts\python.exe scripts\export_openapi.py`, затем `npm --prefix web run api:generate` (обновляют `docs/api/openapi.json` и клиент API сайта)
 - Новая миграция после изменения моделей: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "описание"`
 
 ### Управление пользователями и вход

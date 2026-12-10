@@ -25,5 +25,5 @@
       }
     ]
   },
-  "ignorePatterns": ["dist"]
+  "ignorePatterns": ["dist", "coverage", "src/api/generated.ts"]
 }
