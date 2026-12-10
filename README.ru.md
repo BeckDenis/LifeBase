@@ -109,7 +109,7 @@ flowchart LR
 
 ```powershell
 # 1. Получить код
-git clone https://github.com/BeckDenis/LifeBase.git
+git clone https://github.com/Pcinnabon/LifeBase.git
 cd LifeBase
 
 # 2. Виртуальное окружение и зависимости
@@ -148,7 +148,7 @@ npm --prefix web run dev
 <summary>Linux / macOS</summary>
 
 ```bash
-git clone https://github.com/BeckDenis/LifeBase.git && cd LifeBase
+git clone https://github.com/Pcinnabon/LifeBase.git && cd LifeBase
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
 npm ci --prefix web
