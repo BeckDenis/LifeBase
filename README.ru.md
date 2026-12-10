@@ -147,6 +147,18 @@ cp .env.example .env  # необязательно
 - Все проверки по всем файлам: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
 - Новая миграция после изменения моделей: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "описание"`
 
+### Управление пользователями
+
+Страницы публичной регистрации нет: доступом управляет администратор с помощью скрипта (он работает с той же базой `DATABASE_URL`, что и сервер; сначала примените миграции).
+
+```powershell
+.\.venv\Scripts\python.exe scripts\manage_users.py create-admin admin@example.test --name "Admin"
+.\.venv\Scripts\python.exe scripts\manage_users.py allow friend@example.test     # разрешить регистрацию
+.\.venv\Scripts\python.exe scripts\manage_users.py disable friend@example.test   # запретить вход, данные сохраняются
+.\.venv\Scripts\python.exe scripts\manage_users.py list
+.\.venv\Scripts\python.exe scripts\manage_users.py --help                        # все команды
+```
+
 ## Структура репозитория
 
 ```
