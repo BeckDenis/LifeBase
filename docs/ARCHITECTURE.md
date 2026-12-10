@@ -148,7 +148,7 @@ Why: the same code runs on a laptop, in CI and on the server, and nothing enviro
 ### 4.3 Database and migrations
 
 - `DATABASE_URL` selects the database. The default is a SQLite file in `data/` (resolved from the repository root, excluded from Git).
-- `backend/app/core/db.py` is the only place that knows about SQLite specifics: enabling foreign keys, allowing multi-threaded access, creating the data directory. The rest of the code uses plain SQLAlchemy.
+- `backend/app/core/db.py` is the only place that knows about SQLite specifics: enabling foreign keys, the write-ahead log (WAL: readers do not wait for a writer, and backups copy the database while the server runs; the file must be on a local disk, so in Docker the data directory is a volume), allowing multi-threaded access, creating the data directory. The rest of the code uses plain SQLAlchemy.
 - Models share a `Base` with a constraint naming convention, so Alembic produces the same constraint names on SQLite and PostgreSQL and can alter SQLite tables.
 - Shared column conventions (`models/common.py`) keep both databases identical:
   - primary keys are UUIDs (native type in PostgreSQL, 32 characters in SQLite), generated in Python, so clients can create records offline;
@@ -165,6 +165,7 @@ Why SQLite first: zero administration and trivial backups for a handful of users
 - Everything is under `/api/v1`. A breaking change means a new version; installed mobile apps keep working on the old one.
 - The OpenAPI schema is generated from the code (`/docs`) and is the contract for generated clients.
 - Dates are ISO 8601 with a time zone; units are kg, meters and seconds.
+- ✅ Health check: `GET /api/v1/health` (public) answers `ok` only when the database answers too, otherwise `503 service_unavailable`, so external monitoring sees a broken database, not just a running process.
 - ✅ Errors: one body for every error, `{"error": {"code": "not_found"}}`, with optional `details` (location and type of each invalid field, never the submitted values). Codes come from one list (`ErrorCode`) that clients translate. Unexpected errors are logged on the server and answered with `internal_error` only. The format is in the OpenAPI schema, so generated clients get it typed.
 - ✅ Secure by default: routers are registered either as public or as protected; protected ones get the `require_auth` dependency and are marked with a security scheme in OpenAPI (cookie for the web, bearer token for apps). A test reads the OpenAPI schema and calls every protected endpoint without credentials, so a forgotten check cannot reach `main`.
 - ✅ Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend applies the registration mode from configuration (`allowlist` by default, `invite` or `open`) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
