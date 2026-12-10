@@ -21,8 +21,12 @@ function isThemeMode(value: string): value is ThemeMode {
   return (THEME_MODES as readonly string[]).includes(value)
 }
 
-/** Menu to choose light, dark or system colors. */
-export function ThemeToggle() {
+/** Menu to choose light, dark or system colors; `onChange` saves the choice. */
+export function ThemeToggle({
+  onChange,
+}: {
+  onChange?: (mode: ThemeMode) => void
+}) {
   const { t } = useTranslation()
   const { mode, setMode } = useTheme()
   const Icon = ICONS[mode]
@@ -39,6 +43,7 @@ export function ThemeToggle() {
           onValueChange={(value) => {
             if (isThemeMode(value)) {
               setMode(value)
+              onChange?.(value)
             }
           }}
         >

@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet } from 'react-router'
+import { useCurrentUser, useSaveProfile } from '@/auth/session'
 import { cn } from '@/lib/utils'
+import type { ThemeMode } from '@/theme/theme'
 import { ThemeToggle } from '@/theme/ThemeToggle'
 import { navItems, type NavItem } from './navigation'
 
@@ -52,13 +54,16 @@ function TabLink({ item }: { item: NavItem }) {
  */
 export function AppLayout() {
   const { t } = useTranslation()
-  const items = navItems()
+  const user = useCurrentUser()
+  const save = useSaveProfile()
+  const items = navItems(user.enabled_sections)
+  const saveTheme = (theme: ThemeMode) => save.mutate({ data: { theme } })
   return (
     <div className="min-h-svh bg-background text-foreground md:flex">
       <aside className="sticky top-0 hidden h-svh w-60 shrink-0 flex-col border-r p-4 md:flex">
         <div className="mb-6 flex items-center justify-between px-3">
           <span className="text-lg font-semibold">LifeBase</span>
-          <ThemeToggle />
+          <ThemeToggle onChange={saveTheme} />
         </div>
         <nav aria-label={t('nav.label')} className="flex flex-col gap-1">
           {items.map((item) => (
@@ -69,7 +74,7 @@ export function AppLayout() {
 
       <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background/95 px-4 py-2 backdrop-blur md:hidden">
         <span className="text-lg font-semibold">LifeBase</span>
-        <ThemeToggle />
+        <ThemeToggle onChange={saveTheme} />
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-24 md:px-8 md:pb-8">

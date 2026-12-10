@@ -31,6 +31,7 @@ describe('LocaleSync', () => {
         display_name: 'A',
         locale: 'ru',
         role: 'user',
+        onboarding_completed_at: '2026-01-01T00:00:00Z',
       }),
     )
 
@@ -39,6 +40,26 @@ describe('LocaleSync', () => {
     await waitFor(() => {
       expect(i18n.language).toBe('ru')
     })
+  })
+
+  it('keeps the chosen language while onboarding is not finished', async () => {
+    fetchMock.mockResolvedValue(
+      json(200, {
+        id: '1',
+        email: 'a@example.test',
+        display_name: 'A',
+        locale: 'ru',
+        role: 'user',
+        onboarding_completed_at: null,
+      }),
+    )
+
+    renderWithProviders(<LocaleSync />)
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalled()
+    })
+    expect(i18n.language).toBe('en')
   })
 
   it('keeps the browser language when nobody is signed in', async () => {

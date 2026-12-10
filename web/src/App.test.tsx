@@ -19,13 +19,15 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('renders the layout and the home page at the current address', () => {
+  it('starts with the welcome screen for visitors', async () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <App />
       </QueryClientProvider>,
     )
-    expect(screen.getAllByText('LifeBase').length).toBeGreaterThan(0)
-    expect(screen.getByRole('heading', { name: 'Today' })).toBeInTheDocument()
+    // Nobody is signed in: the welcome screen.
+    expect(
+      await screen.findByRole('link', { name: 'Sign in with Google' }),
+    ).toBeInTheDocument()
   })
 })

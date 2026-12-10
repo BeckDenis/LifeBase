@@ -245,6 +245,14 @@ The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 - Every request goes through `web/src/api/http.ts`: it sends the session cookies, turns error answers into `ApiError` with the code from the API (clients translate codes), and on `401` refreshes the session once and repeats the request. Refreshes are serialized within a tab and across tabs (Web Locks API): the backend rotates the refresh token on each use and revokes the session when a replaced token comes back, so parallel refreshes would sign the user out.
 - TanStack Query caches server data and retries only network and server failures (5xx), never client errors (4xx).
 
+### Website pages and the session
+
+- Public pages: the welcome screen (`/welcome`: Google sign-in, the privacy notice, a language switch and the reason a sign-in failed), the privacy policy (`/privacy`, both languages, the operator's email from the build setting `VITE_PRIVACY_CONTACT_EMAIL`) and onboarding (`/onboarding`).
+- Every other page sits behind `SessionGate` (`web/src/auth/`), which reads the profile (`GET /auth/me`): visitors go to the welcome screen, users who have not finished onboarding go to it, and an account scheduled for deletion sees only the page that cancels the deletion or signs out. The backend enforces the same rules; the gate only shows the right page.
+- Onboarding has at most three steps (name and avatar, language and theme, sections with nothing preselected), each can be skipped, and the profile is saved once at the end. Sections get their own short setup when they are first used.
+- After sign-in the profile decides the language (`LocaleSync`), the theme (`ThemeSync`) and which sections appear in the navigation and on the home page.
+- Website build settings (`VITE_*`, see `web/.env.example`) are compiled into the website and visible to everyone, so they never hold secrets.
+
 ### Local development
 
 The website's development server (Vite, http://localhost:5173) forwards every `/api` request to the backend (port 8000). The browser sees the website and the API on one origin, exactly as in production behind Caddy, so session cookies, the CSRF `Origin` check and the Google redirect work locally without CORS. Locally `PUBLIC_URL` is therefore the development server's address.

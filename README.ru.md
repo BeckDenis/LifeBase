@@ -131,7 +131,8 @@ npm --prefix web run coverage
 # 7. Запустить сервер (остановить: Ctrl+C)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
 
-# 8. Во втором терминале: запустить сайт (остановить: Ctrl+C)
+# 8. Во втором терминале: запустить сайт (остановить: Ctrl+C).
+#    Необязательные настройки сайта: скопируйте web/.env.example в web/.env.local
 npm --prefix web run dev
 ```
 

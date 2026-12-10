@@ -6,11 +6,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { useCurrentUser } from '@/auth/session'
+import { Button } from '@/components/ui/button'
 import { enabledSections } from '@/sections'
 
 /** The summary: one card per enabled section (placeholders until sections exist). */
 export function HomePage() {
   const { t } = useTranslation()
+  const sections = enabledSections(useCurrentUser().enabled_sections)
   return (
     <div className="space-y-6">
       <div>
@@ -18,7 +21,20 @@ export function HomePage() {
         <p className="text-muted-foreground">{t('app.tagline')}</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {enabledSections().map((section) => {
+        {sections.length === 0 ? (
+          <Card className="sm:col-span-2 lg:col-span-3">
+            <CardHeader>
+              <CardTitle>{t('home.emptyTitle')}</CardTitle>
+              <CardDescription>{t('home.emptyText')}</CardDescription>
+              <div className="pt-2">
+                <Button asChild variant="outline">
+                  <Link to="/profile">{t('home.openProfile')}</Link>
+                </Button>
+              </div>
+            </CardHeader>
+          </Card>
+        ) : null}
+        {sections.map((section) => {
           const Icon = section.icon
           return (
             <Link
