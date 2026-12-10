@@ -49,10 +49,20 @@ repos:
         types: [text]
         exclude: ^(README\.ru\.md|seed/.*|web/.*/locales/ru/.*)$
 
+      # Static type check of the backend (settings in backend/pyproject.toml).
+      # Runs with the project's .venv, because mypy needs the installed dependencies.
+      # CI skips this hook in the lint job and runs mypy in the test jobs instead.
+      - id: mypy
+        name: type check (mypy)
+        entry: python scripts/run_in_venv.py backend mypy --config-file pyproject.toml
+        language: python
+        pass_filenames: false
+        files: ^backend/.*\.py$
+
       # Backend tests before sending changes to GitHub (git push).
       - id: backend-tests
         name: backend tests (pytest)
-        entry: python scripts/run_backend_tests.py
+        entry: python scripts/run_in_venv.py . pytest backend -q
         language: python
         pass_filenames: false
         always_run: true

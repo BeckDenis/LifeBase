@@ -63,7 +63,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Database | SQLite (ready to move to PostgreSQL) |
 | Web | React, TypeScript, Vite, PWA |
 | Tests | pytest with coverage (pytest-cov), Vitest |
-| Code quality | pre-commit, ruff, gitleaks |
+| Code quality | pre-commit, ruff, mypy (strict), gitleaks |
 | Deployment | Docker Compose, Caddy |
 | External services | TMDB API, Claude API (assistant) |
 | Mobile clients | Android, then iOS (technology chosen before that stage) |
