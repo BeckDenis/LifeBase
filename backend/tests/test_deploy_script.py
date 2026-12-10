@@ -111,3 +111,12 @@ def test_every_ssh_and_scp_call_never_prompts(monkeypatch: pytest.MonkeyPatch) -
     for command in fake.commands:
         assert "BatchMode=yes" in command
         assert "ConnectTimeout=15" in command
+
+
+@pytest.mark.parametrize("name", ["lifebase-backup", "lifebase-restore", "lifebase-purge.service"])
+def test_server_jobs_use_the_same_compose_files(name: str) -> None:
+    # A job that restarts containers without compose.edge.yml would cut the site off
+    # the shared Caddy.
+    text = (deploy.REPO_ROOT / "deploy" / "server" / name).read_text(encoding="utf-8")
+
+    assert "docker-compose.yml" in text and "compose.edge.yml" in text

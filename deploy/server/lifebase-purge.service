@@ -9,5 +9,5 @@ After=docker.service
 Type=oneshot
 User=ubuntu
 WorkingDirectory=/home/ubuntu/lifebase
-ExecStart=/usr/bin/docker compose --env-file .env --env-file release.env exec -T backend python scripts/manage_users.py purge-deleted
+ExecStart=/usr/bin/docker compose -f docker-compose.yml -f compose.edge.yml --env-file .env --env-file release.env exec -T backend python scripts/manage_users.py purge-deleted
 ExecStopPost=/usr/local/bin/lifebase-ping purge
