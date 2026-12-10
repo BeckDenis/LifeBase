@@ -131,7 +131,24 @@ Why SQLite first: zero administration and trivial backups for a handful of users
 - Everything is under `/api/v1`. A breaking change means a new version; installed mobile apps keep working on the old one.
 - The OpenAPI schema is generated from the code (`/docs`) and is the contract for generated clients.
 - Dates are ISO 8601 with a time zone; units are kg, meters and seconds.
-- 🗓️ Authentication: an httpOnly, Secure, SameSite cookie for the web; short-lived access tokens with refresh tokens for mobile clients and the assistant.
+- 🗓️ Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend checks the allow-list (users added by a script) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant API as Backend
+    participant G as Google
+    B->>API: GET /auth/google/start
+    API-->>B: redirect to Google (state, nonce, PKCE)
+    B->>G: sign in
+    G-->>B: redirect with a one-time code
+    B->>API: GET /auth/google/callback?code=...
+    API->>G: exchange code, verify ID token
+    API->>API: email on the allow-list? user active?
+    API-->>B: session cookies (access + refresh)
+```
+
+- 🗓️ Ready for mobile apps: all logic is in the API, auth sessions record the client type, personal tables have `updated_at` for future offline sync, and the OpenAPI schema is kept clean for generated Kotlin and Swift clients.
 
 ## 5. Two languages
 
@@ -172,7 +189,7 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 
 ## 7. Security and privacy
 
-- No public sign-up; users are created by a script. Passwords are stored as hashes; login attempts are rate-limited. 🗓️
+- No public sign-up and no own passwords: users sign in with Google, and only emails added by a script are allowed. Disabling a user revokes all their sessions. 🗓️
 - Personal data is isolated by `user_id`, and tests verify that one user cannot read another user's data. 🗓️
 - Secrets exist only in the server environment and in GitHub Actions secrets; clients contain none. A leaked secret is rotated, not just deleted from history.
 - Real data lives only in the server database and in `private/` for import; examples, tests and screenshots use made-up data from `seed/`.
@@ -193,6 +210,8 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | SQLAlchemy 2 + Alembic | Raw SQL, Django ORM | Database-independent code, versioned schema changes, mature tooling |
 | SQLite first, PostgreSQL later | PostgreSQL from day one | No administration for a few users; the switch is a configuration change |
 | One versioned API for all clients | Separate backends per client | Business logic in one place; clients stay thin |
+| Sign-in with Google (OpenID Connect), own sessions | Own passwords; hosted auth services (Firebase Auth, Auth0) | No passwords to hash, reset or protect from brute force; a standard protocol that Telegram also supports; no third-party service holding the user list |
+| Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | Monorepo | One repository per client | Shared history, one CI, API and clients change together |
 | One VPS with Docker Compose | Kubernetes, serverless | Matches the scale; simple to run, back up and restore |
