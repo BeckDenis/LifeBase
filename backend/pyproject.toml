@@ -2,3 +2,17 @@
 # Put backend/ on the import path so tests can import the app package.
 pythonpath = ["."]
 testpaths = ["tests"]
+
+# Test coverage (pytest-cov). Measured in CI; locally on demand:
+#   python -m pytest backend --cov --cov-config=backend/pyproject.toml
+[tool.coverage.run]
+source = ["app"]
+# Count both outcomes of every if/else, not only executed lines.
+branch = true
+
+[tool.coverage.report]
+# The run fails below this percentage. Set just under the current value;
+# raise it as coverage grows, never lower it to make a change pass.
+fail_under = 90
+show_missing = true
+skip_covered = true

@@ -65,8 +65,9 @@ jobs:
       - name: Install dependencies
         run: pip install -r backend/requirements-dev.txt
 
-      - name: Run tests
-        run: python -m pytest backend -v
+      # Coverage settings and the minimum threshold live in backend/pyproject.toml.
+      - name: Run tests with coverage
+        run: python -m pytest backend -v --cov --cov-config=backend/pyproject.toml
 
   secrets:
     name: Secret scan (full history)

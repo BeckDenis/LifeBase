@@ -62,7 +62,7 @@ flowchart LR
 | Бэкенд | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic |
 | База данных | SQLite (с возможностью перехода на PostgreSQL) |
 | Веб | React, TypeScript, Vite, PWA |
-| Тесты | pytest, Vitest |
+| Тесты | pytest с покрытием (pytest-cov), Vitest |
 | Качество кода | pre-commit, ruff, gitleaks |
 | Развёртывание | Docker Compose, Caddy |
 | Внешние сервисы | TMDB API, Claude API (ассистент) |
@@ -116,8 +116,9 @@ Copy-Item .env.example .env
 # 5. Создать локальную базу (SQLite в папке data/)
 .\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
 
-# 6. Запустить тесты
+# 6. Запустить тесты (вторая команда ещё и считает покрытие тестами, как CI)
 .\.venv\Scripts\python.exe -m pytest backend
+.\.venv\Scripts\python.exe -m pytest backend --cov --cov-config=backend/pyproject.toml
 
 # 7. Запустить сервер (остановить: Ctrl+C)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
