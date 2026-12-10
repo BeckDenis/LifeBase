@@ -147,6 +147,18 @@ Useful commands:
 - All checks on all files: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
 - New migration after changing models: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "description"`
 
+### Managing users
+
+There is no public sign-up page: an administrator manages access with a script (it uses the same `DATABASE_URL` as the server; apply migrations first).
+
+```powershell
+.\.venv\Scripts\python.exe scripts\manage_users.py create-admin admin@example.test --name "Admin"
+.\.venv\Scripts\python.exe scripts\manage_users.py allow friend@example.test     # allow sign-up
+.\.venv\Scripts\python.exe scripts\manage_users.py disable friend@example.test   # block sign-in, keep data
+.\.venv\Scripts\python.exe scripts\manage_users.py list
+.\.venv\Scripts\python.exe scripts\manage_users.py --help                        # all commands
+```
+
 ## Repository layout
 
 ```

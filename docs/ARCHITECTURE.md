@@ -80,10 +80,11 @@ LifeBase/
 │   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users
 │   │   ├── routers/            HTTP endpoints (health so far)
 │   │   ├── schemas/            Pydantic request/response schemas (error format so far)
-│   │   └── services/           🗓️ Business logic, external APIs, bulk operations
+│   │   ├── services/           Business logic (user administration so far; later external APIs, bulk operations)
+│   │   └── cli/                Command-line tools for administrators (manage_users)
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
-├── scripts/                    Helper scripts (runs hooks with the project's .venv)
+├── scripts/                    Entry points: manage_users.py (users and allow-list), run_in_venv.py (hooks)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document and future design notes
 ├── web/, android/, ios/        🗓️ Clients
