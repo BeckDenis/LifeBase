@@ -99,7 +99,7 @@
     },
     "storage": {
       "title": "Where it is kept",
-      "text": "On the portal's server. Backups are encrypted and stored separately. Your personal data is visible only to you; shared lists are visible to their members."
+      "text": "On a rented server of the hosting provider OVHcloud, in a data centre in the European Union. The provider keeps a daily copy of the server for recovery. Your personal data is visible only to you; shared lists are visible to their members."
     },
     "cookies": {
       "title": "Cookies",
@@ -107,7 +107,7 @@
     },
     "sharing": {
       "title": "Who else gets it",
-      "text": "Nobody. We do not sell or pass your data to third parties. Google only confirms who you are when you sign in."
+      "text": "We do not sell or pass your data to third parties for their own use. OVHcloud stores the server and its copies for us and does not use the data. Google only confirms who you are when you sign in."
     },
     "deletion": {
       "title": "Deleting your data",
