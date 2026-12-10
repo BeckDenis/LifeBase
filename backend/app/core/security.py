@@ -7,7 +7,7 @@ endpoint is reachable without sign-in.
 
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Response
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -15,8 +15,9 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.models import User
+from app.models.common import utc_now
 from app.schemas.errors import ErrorCode
-from app.services.auth_sessions import InvalidTokenError, authenticate
+from app.services.auth_sessions import InvalidTokenError, IssuedTokens, authenticate
 
 # How clients send the access token. Declared as security schemes, so OpenAPI marks
 # protected endpoints and generated clients know how to authenticate.
@@ -48,3 +49,32 @@ def require_auth(
 
 # Endpoint parameter type for the signed-in user: `def handler(user: CurrentUser)`.
 CurrentUser = Annotated[User, Depends(require_auth)]
+
+# The refresh token is sent only to the auth endpoints that use it.
+REFRESH_TOKEN_COOKIE = "refresh_token"
+_ACCESS_COOKIE_PATH = "/api"
+_REFRESH_COOKIE_PATH = "/api/v1/auth"
+
+
+def set_session_cookies(response: Response, tokens: IssuedTokens, settings: Settings) -> None:
+    """Give a browser its session: httpOnly (unreadable by scripts), SameSite=Lax,
+    and Secure whenever the site is served over HTTPS."""
+    secure = settings.public_url.startswith("https://")
+    for name, value, expires_at, path in (
+        (ACCESS_TOKEN_COOKIE, tokens.access_token, tokens.access_expires_at, _ACCESS_COOKIE_PATH),
+        (
+            REFRESH_TOKEN_COOKIE,
+            tokens.refresh_token,
+            tokens.refresh_expires_at,
+            _REFRESH_COOKIE_PATH,
+        ),
+    ):
+        response.set_cookie(
+            name,
+            value,
+            max_age=int((expires_at - utc_now()).total_seconds()),
+            path=path,
+            secure=secure,
+            httponly=True,
+            samesite="lax",
+        )

@@ -147,7 +147,7 @@ Useful commands:
 - All checks on all files: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
 - New migration after changing models: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "description"`
 
-### Managing users
+### Managing users and signing in
 
 There is no public sign-up page: an administrator manages access with a script (it uses the same `DATABASE_URL` as the server; apply migrations first).
 
@@ -158,6 +158,8 @@ There is no public sign-up page: an administrator manages access with a script (
 .\.venv\Scripts\python.exe scripts\manage_users.py list
 .\.venv\Scripts\python.exe scripts\manage_users.py --help                        # all commands
 ```
+
+To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`), create yourself as admin with your Google email, start the server and open http://localhost:8000/api/v1/auth/google/start (use `localhost`, not `127.0.0.1`). After signing in, http://localhost:8000/api/v1/auth/me shows your profile.
 
 ## Repository layout
 

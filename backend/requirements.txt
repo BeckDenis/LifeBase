@@ -13,5 +13,7 @@ alembic==1.20.1
 pydantic==2.14.4
 # Reads settings from environment variables and the .env file into a typed object.
 pydantic-settings==2.16.4
-# Signs and verifies JSON Web Tokens: our access tokens (and, later, Google's ID tokens).
+# Signs and verifies JSON Web Tokens: our access tokens; reads Google's ID tokens.
 PyJWT==2.15.1
+# HTTP client: calls Google during sign-in; also used by FastAPI's TestClient in tests.
+httpx==0.29.0
