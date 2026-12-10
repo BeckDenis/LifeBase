@@ -9,3 +9,4 @@ __pycache__/
 private/
 CLAUDE.local.md
 .pytest_cache/
+data/
