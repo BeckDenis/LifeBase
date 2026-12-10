@@ -18,8 +18,11 @@ if [ "${1:-}" = "--list" ]; then
 fi
 SNAPSHOT=${1:-latest}
 
+# The same Compose files as scripts/deploy.py: the website stays on the shared Caddy's network.
 compose() {
-    docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" --env-file "$APP_DIR/release.env" "$@"
+    docker compose --project-directory "$APP_DIR" \
+        -f "$APP_DIR/docker-compose.yml" -f "$APP_DIR/compose.edge.yml" \
+        --env-file "$APP_DIR/.env" --env-file "$APP_DIR/release.env" "$@"
 }
 
 # Resolve the snapshot before the safety backup below becomes the newest one.
