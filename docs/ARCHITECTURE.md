@@ -77,7 +77,7 @@ LifeBase/
 │   │   │   ├── db.py           Engine, sessions, SQLite specifics
 │   │   │   ├── errors.py       ApiError and conversion of every error to the one format
 │   │   │   └── security.py     require_auth: the dependency that protects endpoints
-│   │   ├── models/             SQLAlchemy models (Base with naming convention)
+│   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users
 │   │   ├── routers/            HTTP endpoints (health so far)
 │   │   ├── schemas/            Pydantic request/response schemas (error format so far)
 │   │   └── services/           🗓️ Business logic, external APIs, bulk operations
@@ -124,6 +124,12 @@ Why: the same code runs on a laptop, in CI and on the server, and nothing enviro
 - `DATABASE_URL` selects the database. The default is a SQLite file in `data/` (resolved from the repository root, excluded from Git).
 - `backend/app/core/db.py` is the only place that knows about SQLite specifics: enabling foreign keys, allowing multi-threaded access, creating the data directory. The rest of the code uses plain SQLAlchemy.
 - Models share a `Base` with a constraint naming convention, so Alembic produces the same constraint names on SQLite and PostgreSQL and can alter SQLite tables.
+- Shared column conventions (`models/common.py`) keep both databases identical:
+  - primary keys are UUIDs (native type in PostgreSQL, 32 characters in SQLite), generated in Python, so clients can create records offline;
+  - every point in time is timezone-aware UTC in Python; SQLite, which has no time zone type, stores naive UTC that is converted back on read; naive values are rejected;
+  - enums are stored as short strings with a CHECK constraint instead of PostgreSQL's native ENUM, which is hard to change in migrations.
+- Migrations do not import application code (it changes over time); project column types are written as plain SQLAlchemy types.
+- ✅ Tables so far: `users`, `user_identities` (provider accounts linked to a user), `allowed_emails` (the allow-list for the `allowlist` registration mode).
 - Alembic takes the URL from the same settings. Tests apply all migrations to a temporary database, roll them back, and check that the models match the migrations (`alembic check`).
 
 Why SQLite first: zero administration and trivial backups for a handful of users. Why SQLAlchemy and Alembic: moving to PostgreSQL is a change of `DATABASE_URL` plus a data transfer, not a rewrite.
