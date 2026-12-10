@@ -109,7 +109,7 @@ Requirements: [Git](https://git-scm.com/), [Python 3.14](https://www.python.org/
 
 ```powershell
 # 1. Get the code
-git clone https://github.com/BeckDenis/LifeBase.git
+git clone https://github.com/Pcinnabon/LifeBase.git
 cd LifeBase
 
 # 2. Virtual environment and dependencies
@@ -148,7 +148,7 @@ Then open:
 <summary>Linux / macOS</summary>
 
 ```bash
-git clone https://github.com/BeckDenis/LifeBase.git && cd LifeBase
+git clone https://github.com/Pcinnabon/LifeBase.git && cd LifeBase
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
 npm ci --prefix web
