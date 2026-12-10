@@ -232,14 +232,15 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    9. Web first visit *(done; minimal welcome screen, three-step onboarding that can be skipped, operator email from `VITE_PRIVACY_CONTACT_EMAIL`)*: welcome screen with Google sign-in and a privacy policy notice; a basic privacy policy page in both languages (operator contact from configuration); onboarding after the first sign-in: display name (prefilled from Google, editable), language, theme, avatar, and the available sections with nothing preselected (choosing none is allowed; the home page then suggests enabling sections in the profile). Temporary default avatar pictures until the author's own illustrations are ready.
    10. Web profile *(done; every change saves at once, like phone settings; the name has its own Save button)*: display name, language, theme, avatar (default or upload), enabled sections, sign-out, account deletion with confirmation.
    11. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file. *(done)*
-5. **Deployment** (spending is agreed with the author in advance).
-   1. Choose a VPS and a domain (compare current prices); DNS.
-   2. Backend Docker image, web build, Caddy with automatic HTTPS, `docker-compose.yml`.
-   3. Release process with automatic migrations; whether to deploy automatically after a merge is decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions).
-   4. Server hardening: SSH keys only, firewall, automatic security updates.
-   5. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog).
-   6. Encrypted off-server backups and a tested restore.
-   7. Monitoring: external `/health` check with alerts, log rotation; Dependabot for Docker images.
+5. **Deployment** (spending is agreed with the author in advance). Audience regions, budget and domain choice are recorded in `private/product-notes.md`; the domain name lives only in configuration. No separate staging server: the local Docker Compose setup is the rehearsal.
+   1. Backend ready for a server: SQLite in WAL mode (reads do not wait for writes, consistent copies while running), `/health` also checks the database.
+   2. Backend Docker image, web build (`VITE_*` passed at build time, never in the repository), Caddy with automatic HTTPS, security headers (HSTS, CSP, no framing) and a request size limit, uvicorn trusting Caddy's forwarded headers, `docker-compose.yml`. Built and checked locally in Docker Desktop before anything is bought.
+   3. Choose a VPS and a domain (compare current prices; the server region is decided here, weighing data localization laws in the users' countries and network blocking of hosting providers in those countries, checked from there); DNS.
+   4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates.
+   5. First release and the release process: migrations run as a separate step before the backend starts (never by several instances at once); where images are built (on the server or in GitHub Actions) and whether to deploy automatically after a merge are decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions).
+   6. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog); the privacy policy names where data is stored and which services receive it (hosting, backup storage).
+   7. Encrypted off-server backups with a stated retention period (a deleted account stays in old backups until they expire; the privacy policy says so) and a tested restore.
+   8. Monitoring: external `/health` check with alerts, alerts when a scheduled job (backup, `purge-deleted`) did not run, log rotation; Dependabot for Docker images.
 6. **Watchlist.**
    1. Watchlists and members: tables, API, a test that non-members have no access.
    2. Invites: create, accept (also signs up a new person in the `invite` mode), expiry, revoke a member.
@@ -279,4 +280,5 @@ Items that are not part of a roadmap stage. At the start of each stage, and when
 - **Welcome screen ideas.** Cards of the available sections, a landing page with screenshots. Trigger: the design pass or stage 13 (portfolio showcase).
 - **Section onboarding.** Each section gets its own short setup when the user starts using it (for example height and weight for workouts), instead of growing the first-visit onboarding (at most three screens). Trigger: stages 6 and 7.
 - **Design pass.** Work out the portal's own visual style with the author (colors, fonts, shapes, icons, section look) and apply it through the theme variables in `web/src/index.css` and the components in `web/src/components/ui/`. Until then the site uses a neutral shadcn/ui look. Trigger: when the author decides, preferably before the portfolio showcase.
+- **Rate limiting.** Limit request rates in the backend (counters in the database, so several instances share them), starting with sign-in and uploads. Trigger: before switching the real deployment to the `invite` or `open` registration mode, or stage 6 if invites make sign-up reachable earlier.
 - **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.
