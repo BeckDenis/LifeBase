@@ -4,7 +4,7 @@ How the production server is prepared, step by step, so it can be rebuilt from s
 
 ## 1. Server and domain
 
-- **VPS:** OVHcloud VPS-1 (2 vCPU, 4 GB RAM, 40 GB NVMe, unlimited traffic), a datacenter in Europe, Ubuntu 26.04 LTS, no commitment. The provider's daily backup is included; our own encrypted backups come in stage 5, step 7.
+- **VPS:** OVHcloud VPS-1 (2 vCPU, 4 GB RAM, 40 GB NVMe, unlimited traffic), a datacenter in Europe, Ubuntu 26.04 LTS, no commitment. The provider's daily backup is included; our own encrypted backups are described in section 10.
 - **Domain and DNS:** registered with Cloudflare Registrar (sold at cost). DNS records `A` and `AAAA` for the bare domain point to the server and are **DNS only** (not proxied): Caddy on the server obtains the HTTPS certificates itself.
 - Why: the best price for the resources among the compared providers; 4 GB leaves room for PostgreSQL and the assistant later. The whole system is in Docker Compose, so moving to another provider is a matter of copying the data volume and changing DNS.
 
@@ -112,3 +112,26 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now lifebase-purge.timer
 systemctl list-timers lifebase-purge.timer
 ```
+
+## 10. Backups
+
+Every day at 20:30 UTC `lifebase-backup` (`deploy/server/`, installed to `/usr/local/bin/`, run by `lifebase-backup.timer`) saves:
+- a consistent copy of the database, made with SQLite's online backup API while the app runs;
+- uploaded files (avatars);
+- the server's `.env` and `release.env`, so a new server can be set up from the backup alone.
+
+[restic](https://restic.net/) encrypts everything on the server and sends it to a private Cloudflare R2 bucket (S3-compatible storage; the free tier covers 10 GB, and a budget alert in the Cloudflare account warns if anything is ever billed). restic stores only changes and keeps **7 daily, 4 weekly and 3 monthly snapshots, about three months**; the privacy policy states this period, so both change together. Once a week a tenth of the stored data is read back and verified.
+
+Why restic and R2: encryption happens before the data leaves the server, so the storage provider sees only encrypted chunks; deduplication keeps the size tiny; R2 has no download fees, so a restore costs nothing; and the bucket is with a different company than the server, so losing the hosting account does not lose the backups.
+
+**Secrets.** `/etc/lifebase/backup.env` (root only) holds the bucket address, an R2 API token limited to this one bucket with object read and write, usable only from the server's addresses, and the restic repository password. The password is also kept in the administrator's password manager: without it the backups cannot be decrypted, and the server may be the thing that is lost. The file is written by `sudo lifebase-backup-setup`, which asks for the values without showing them. The repository is created once:
+```bash
+sudo sh -c 'set -a; . /etc/lifebase/backup.env; restic init'
+sudo systemctl enable --now lifebase-backup.timer
+```
+
+**Checking.** `sudo lifebase-restore-check` downloads the latest backup into a temporary directory, checks the database and compares row counts and settings with the live ones; it changes nothing.
+
+**Restoring** into the running installation: `sudo lifebase-restore` restores the latest daily snapshot (`--list` shows them, a snapshot ID restores that one). It first saves the current data as a snapshot tagged `pre-restore`, so a restore can itself be undone, then stops the containers, replaces the database and files and starts again; migrations run first. Everything written after the chosen snapshot is lost.
+
+**A new server** from scratch: prepare it with sections 2-7, install restic and the scripts, run `lifebase-backup-setup` with the same values, restore the latest snapshot into a temporary directory (`restic restore latest --target /tmp/r`), copy `server.env` to `~/lifebase/.env`, deploy with `scripts/deploy.py`, then `sudo lifebase-restore`, and point DNS to the new address.

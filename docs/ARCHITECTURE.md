@@ -62,7 +62,7 @@ LifeBase/
 ├── docker-compose.yml          The whole system on one machine: migrations, backend, Caddy
 ├── .dockerignore               What never enters an image (secrets, data, local tools)
 ├── deploy/caddy/               Caddyfile (HTTPS, security headers, routing) and the web image
-├── deploy/server/              Server configuration (SSH, automatic updates, Docker repository); see docs/SERVER.md
+├── deploy/server/              Server configuration and scripts (SSH, updates, Docker, backups, scheduled jobs); see docs/SERVER.md
 ├── .pre-commit-config.yaml     Git hooks run before commit and before push
 ├── ruff.toml                   Python lint and format settings
 ├── .gitattributes              LF line endings in the repository
@@ -295,7 +295,8 @@ flowchart LR
 - ✅ **Data** lives in the `data` volume (database and uploaded files), the one thing backups must cover. Container logs are capped at 3 x 10 MB each.
 - ✅ **Server.** A VPS in Europe (2 vCPU, 4 GB) with Ubuntu LTS; the domain's DNS points to it directly (no proxy in front, Caddy holds the certificates). Hardening: SSH by key only (no passwords, no root), a firewall that admits only SSH (rate limited), HTTP and HTTPS, daily automatic security updates with a nightly reboot when a kernel needs it. Docker publishes ports past the firewall, so only Caddy publishes any. Every step and the config files: [docs/SERVER.md](SERVER.md), `deploy/server/`.
 - ✅ **Releases.** GitHub Actions builds both images on every change to `main` and pushes them to GitHub Container Registry, tagged with the commit; the server never builds. `scripts/deploy.py` (run by hand from the administrator's machine, so the server key never goes to GitHub) copies the Compose file, records the release tag on the server and restarts the containers; deploying an older tag is the rollback. A systemd timer runs the daily purge of deleted accounts. Details: [docs/SERVER.md](SERVER.md).
-- 🗓️ Backups and monitoring: stage 5, steps 7-8.
+- ✅ **Backups.** Daily, encrypted on the server by restic and sent to a private Cloudflare R2 bucket (another company than the hosting provider); about three months of snapshots; the token is limited to that bucket and the server's addresses; the encryption password is also kept outside the server. A restore script saves the current state first, so a restore can be undone; the restore was tested on the live server. Details: [docs/SERVER.md](SERVER.md), section 10.
+- 🗓️ Monitoring: stage 5, step 8.
 
 If the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows. There are no microservices, queues or orchestrators: one backend serves thousands of users.
 
@@ -314,6 +315,7 @@ If the load ever grows, the steps are PostgreSQL and more backend containers beh
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
 | OVHcloud VPS in Europe, Cloudflare Registrar for the domain (DNS only) | Hetzner, netcup, regional providers; Cloudflare proxy | Most resources for the price among the compared providers; Compose makes moving easy; DNS-only keeps Caddy in charge of certificates and avoids depending on the proxy's reachability |
+| restic backups to Cloudflare R2 | Provider snapshots only, rsync to another server, Backblaze B2 | Encrypted before upload, deduplicated, with retention built in; R2's free tier and free downloads fit the size; a different company than the hosting provider |
 | Caddy as the reverse proxy | nginx + certbot, Traefik | Automatic HTTPS certificates and renewal with no extra tools, a short readable configuration, HTTP/3 |
 | Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
 | Profile changes save at once, like phone settings | One Save button for the whole page | Nothing is lost by leaving the page, and it is how settings work on the phones the portal is mostly used on; only the free-text name has its own Save button |

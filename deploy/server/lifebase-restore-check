@@ -1,0 +1,31 @@
+#!/bin/sh
+# Restore check: downloads the latest backup into a temporary directory, verifies the
+# database and compares it with the live one, then deletes the copy. Changes nothing.
+# Run on the server: sudo lifebase-restore-check
+set -eu
+
+LIVE_DB=/var/lib/docker/volumes/lifebase_data/_data/lifebase.db
+TARGET=$(mktemp -d)
+trap 'rm -rf "$TARGET"' EXIT
+
+set -a
+. /etc/lifebase/backup.env
+set +a
+
+restic snapshots --host lifebase --latest 1 --compact | tail -n +3 | head -1
+restic restore latest --host lifebase --target "$TARGET" --quiet
+echo "Restored files:"
+ls -l "$TARGET"
+
+echo "Integrity: $(sqlite3 "$TARGET/lifebase.db" 'PRAGMA integrity_check;')"
+echo "Schema version: $(sqlite3 "$TARGET/lifebase.db" 'SELECT version_num FROM alembic_version;')"
+for table in users user_identities auth_sessions; do
+    restored=$(sqlite3 "$TARGET/lifebase.db" "SELECT count(*) FROM $table;")
+    live=$(sqlite3 -readonly "$LIVE_DB" "SELECT count(*) FROM $table;")
+    echo "$table: backup $restored, live $live"
+done
+if cmp -s "$TARGET/server.env" /home/ubuntu/lifebase/.env; then
+    echo "Server settings: identical to the live .env"
+else
+    echo "Server settings: differ from the live .env"
+fi

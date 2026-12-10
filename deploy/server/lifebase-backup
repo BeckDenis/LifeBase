@@ -1,0 +1,53 @@
+#!/bin/sh
+# LifeBase backup: a consistent copy of the database, the uploaded files and the
+# server's .env, encrypted by restic and sent to S3-compatible storage (Cloudflare R2).
+# Installed to /usr/local/bin/; run daily by lifebase-backup.timer as root.
+# Settings and secrets: /etc/lifebase/backup.env (created by lifebase-backup-setup).
+# Usage: lifebase-backup [tag]   (default tag: daily; lifebase-restore uses pre-restore)
+set -eu
+
+TAG=${1:-daily}
+
+APP_DIR=/home/ubuntu/lifebase
+DATA_DIR=/var/lib/docker/volumes/lifebase_data/_data
+STAGING=/var/backups/lifebase
+# Kept: 7 daily, 4 weekly and 3 monthly snapshots, about three months in total.
+# The privacy policy states this period; change both together.
+KEEP="--keep-daily 7 --keep-weekly 4 --keep-monthly 3"
+
+set -a
+. /etc/lifebase/backup.env
+set +a
+
+compose() {
+    docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/.env" --env-file "$APP_DIR/release.env" "$@"
+}
+
+rm -rf "$STAGING"
+install -d -m 700 "$STAGING"
+
+# SQLite's online backup API copies a consistent database while the app runs (WAL mode).
+compose exec -T backend python -c "
+import sqlite3
+src = sqlite3.connect('/data/lifebase.db')
+dst = sqlite3.connect('/data/backup.db')
+src.backup(dst)
+dst.close()
+src.close()
+"
+mv "$DATA_DIR/backup.db" "$STAGING/lifebase.db"
+if [ -d "$DATA_DIR/files" ]; then
+    cp -a "$DATA_DIR/files" "$STAGING/files"
+fi
+cp "$APP_DIR/.env" "$STAGING/server.env"
+cp "$APP_DIR/release.env" "$STAGING/release.env"
+
+cd "$STAGING"
+restic backup --quiet --host lifebase --tag "$TAG" .
+restic forget --quiet --host lifebase $KEEP --prune
+# A full check reads every pack; once a week a tenth of the data is read back.
+if [ "$(date +%u)" = 7 ]; then
+    restic check --read-data-subset=10%
+fi
+rm -rf "$STAGING"
+echo "Backup done: $(restic snapshots --host lifebase --latest 1 --compact | tail -n +3 | head -1)"
