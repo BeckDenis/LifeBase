@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { createContext, useContext } from 'react'
 import { useNavigate } from 'react-router'
 import {
   getGetCurrentUserQueryKey,
@@ -20,13 +21,20 @@ export function useCurrentUserQuery() {
   return useGetCurrentUser({ query: { retry: false, staleTime: 60_000 } })
 }
 
+/**
+ * The signed-in user, provided by SessionGate. Pages get it from the gate rather than
+ * from the query, so they never render without a user: when the cache is cleared
+ * (sign-out, deletion) the gate stops rendering them first.
+ */
+export const CurrentUserContext = createContext<UserResponse | null>(null)
+
 /** The profile inside pages that SessionGate lets through. */
 export function useCurrentUser(): UserResponse {
-  const { data } = useCurrentUserQuery()
-  if (!data) {
+  const user = useContext(CurrentUserContext)
+  if (!user) {
     throw new Error('useCurrentUser must be used inside SessionGate')
   }
-  return data
+  return user
 }
 
 export function isNotSignedIn(error: unknown): boolean {
