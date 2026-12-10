@@ -46,6 +46,18 @@ export const DefaultAvatar = {
 } as const
 
 /**
+ * Confirms the deletion: the user types the email of their account.
+ */
+export interface DeletionRequest {
+  /** @maxLength 320 */
+  confirm_email: string
+}
+
+export interface DeletionScheduled {
+  deletion_scheduled_at: string
+}
+
+/**
  * All error codes the API can return. Clients keep a translation for each.
  */
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode]
@@ -68,6 +80,8 @@ export const ErrorCode = {
   account_disabled: 'account_disabled',
   account_conflict: 'account_conflict',
   csrf_failed: 'csrf_failed',
+  account_pending_deletion: 'account_pending_deletion',
+  email_mismatch: 'email_mismatch',
 } as const
 
 /**
@@ -181,6 +195,8 @@ export interface UserResponse {
   enabled_sections: Section[]
   /** When the first-visit setup was finished; null shows the setup. */
   onboarding_completed_at: string | null
+  /** When the account will be deleted; null if no deletion is requested. */
+  deletion_scheduled_at: string | null
   updated_at: string
 }
 
@@ -1194,4 +1210,205 @@ export const useUpdateCurrentUser = <
   TContext
 > => {
   return useMutation(getUpdateCurrentUserMutationOptions(options), queryClient)
+}
+
+export const getRequestAccountDeletionUrl = () => {
+  return `/api/v1/auth/me/deletion`
+}
+
+/**
+ * Schedule the deletion of the account and all its data.
+ *
+ * The user confirms by typing their email (`email_mismatch` otherwise). Every session
+ * ends at once. Until the returned time the user can sign in again and cancel; after
+ * it the account and its data are deleted for good.
+ * @summary Request My Deletion
+ */
+export const requestAccountDeletion = async (
+  deletionRequest: DeletionRequest,
+  options?: Parameters<typeof http>[1],
+): Promise<DeletionScheduled> => {
+  return http<DeletionScheduled>(getRequestAccountDeletionUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(deletionRequest),
+  })
+}
+
+export const getRequestAccountDeletionMutationKey = () =>
+  ['requestAccountDeletion'] as const
+
+export const getRequestAccountDeletionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof requestAccountDeletion>>,
+    TError,
+    RequestAccountDeletionMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof requestAccountDeletion>>,
+  TError,
+  RequestAccountDeletionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRequestAccountDeletionMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof requestAccountDeletion>>,
+    RequestAccountDeletionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return requestAccountDeletion(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RequestAccountDeletionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof requestAccountDeletion>>
+>
+export type RequestAccountDeletionMutationBody = DeletionRequest
+export type RequestAccountDeletionMutationError = ErrorType<ErrorResponse>
+export type RequestAccountDeletionMutationVariables = { data: DeletionRequest }
+
+/**
+ * Schedule the deletion of the account and all its data.
+ *
+ * The user confirms by typing their email (`email_mismatch` otherwise). Every session
+ * ends at once. Until the returned time the user can sign in again and cancel; after
+ * it the account and its data are deleted for good.
+ * @summary Request My Deletion
+ */
+export const useRequestAccountDeletion = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof requestAccountDeletion>>,
+      TError,
+      RequestAccountDeletionMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof requestAccountDeletion>>,
+  TError,
+  RequestAccountDeletionMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getRequestAccountDeletionMutationOptions(options),
+    queryClient,
+  )
+}
+
+export const getCancelAccountDeletionUrl = () => {
+  return `/api/v1/auth/me/deletion`
+}
+
+/**
+ * Cancel a requested deletion; the account works as before. Does nothing if none.
+ * @summary Cancel My Deletion
+ */
+export const cancelAccountDeletion = async (
+  options?: Parameters<typeof http>[1],
+): Promise<UserResponse> => {
+  return http<UserResponse>(getCancelAccountDeletionUrl(), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getCancelAccountDeletionMutationKey = () =>
+  ['cancelAccountDeletion'] as const
+
+export const getCancelAccountDeletionMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelAccountDeletion>>,
+    TError,
+    void,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelAccountDeletion>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getCancelAccountDeletionMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelAccountDeletion>>,
+    void
+  > = () => {
+    return cancelAccountDeletion(requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CancelAccountDeletionMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelAccountDeletion>>
+>
+
+export type CancelAccountDeletionMutationError = ErrorType<ErrorResponse>
+
+/**
+ * Cancel a requested deletion; the account works as before. Does nothing if none.
+ * @summary Cancel My Deletion
+ */
+export const useCancelAccountDeletion = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelAccountDeletion>>,
+      TError,
+      void,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelAccountDeletion>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(
+    getCancelAccountDeletionMutationOptions(options),
+    queryClient,
+  )
 }

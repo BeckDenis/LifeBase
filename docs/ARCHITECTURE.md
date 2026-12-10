@@ -100,7 +100,7 @@ LifeBase/
 │       ├── sections.ts         Registry of sections; navigation and home cards are built from it
 │       ├── router.tsx          Addresses of pages (React Router)
 │       ├── api/  i18n/  locales/  Generated API client, translations
-├── scripts/                    Entry points: manage_users.py (users and allow-list), export_openapi.py (API schema), run_in_venv.py and run_in_web.py (hooks)
+├── scripts/                    Entry points: manage_users.py (users, allow-list, purge of deleted accounts), export_openapi.py (API schema), run_in_venv.py and run_in_web.py (hooks)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document, design notes and api/openapi.json (the API contract)
 ├── android/, ios/              🗓️ Native clients
@@ -226,6 +226,7 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 ## 7. Security and privacy
 
 - No own passwords: users sign in with Google. Registration is configurable (`allowlist`, `invite`, `open`) and closed by default; the first admin is created by a script. Disabling a user revokes all their sessions. Refresh tokens rotate; data-changing cookie requests pass a CSRF check. ✅
+- Users delete their own accounts with a grace period (`services/account_deletion.py`): the request (confirmed by typing the account's email) schedules the deletion `ACCOUNT_DELETION_GRACE_DAYS` ahead and ends every session; signing in again only allows reading the profile and cancelling; a daily `manage_users.py purge-deleted` deletes due accounts. Every table with personal data references `users` with `ON DELETE CASCADE`, and a test checks generically that no such table keeps a purged user's rows, so new tables are covered automatically. Copies in encrypted backups disappear as old backups expire. ✅
 - Shared watchlists are visible only to their members; invites are one-time, expire and are stored as hashes. 🗓️
 - Personal data is isolated by `user_id`, and tests verify that one user cannot read another user's data. The test fixtures `user_a` and `user_b` (two signed-in users) are ready; each data section adds its own isolation tests. 🚧
 - Secrets exist only in the server environment and in GitHub Actions secrets; clients contain none. A leaked secret is rotated, not just deleted from history.

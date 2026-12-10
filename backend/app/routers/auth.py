@@ -2,12 +2,16 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.db import get_db
-from app.core.security import CurrentUser
-from app.schemas.users import ProfileUpdate, UserResponse
+from app.core.errors import ApiError
+from app.core.security import CurrentUser, clear_session_cookies
+from app.schemas.errors import ErrorCode, ErrorResponse
+from app.schemas.users import DeletionRequest, DeletionScheduled, ProfileUpdate, UserResponse
+from app.services.account_deletion import EmailMismatchError, cancel_deletion, request_deletion
 from app.services.profile import set_enabled_sections, set_onboarding_completed
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -33,5 +37,46 @@ def update_me(
         set_enabled_sections(db, user, sections)
     if completed is not None:
         set_onboarding_completed(user, completed=completed)
+    db.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.post(
+    "/me/deletion",
+    response_model=DeletionScheduled,
+    operation_id="request_account_deletion",
+    responses={400: {"model": ErrorResponse, "description": "Wrong email (code: email_mismatch)"}},
+)
+def request_my_deletion(
+    body: DeletionRequest,
+    user: CurrentUser,
+    response: Response,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> DeletionScheduled:
+    """Schedule the deletion of the account and all its data.
+
+    The user confirms by typing their email (`email_mismatch` otherwise). Every session
+    ends at once. Until the returned time the user can sign in again and cancel; after
+    it the account and its data are deleted for good.
+    """
+    try:
+        scheduled_at = request_deletion(
+            db,
+            user,
+            confirm_email=body.confirm_email,
+            grace_days=settings.account_deletion_grace_days,
+        )
+    except EmailMismatchError:
+        raise ApiError(400, ErrorCode.EMAIL_MISMATCH) from None
+    db.commit()
+    clear_session_cookies(response)
+    return DeletionScheduled(deletion_scheduled_at=scheduled_at)
+
+
+@router.delete("/me/deletion", response_model=UserResponse, operation_id="cancel_account_deletion")
+def cancel_my_deletion(user: CurrentUser, db: Annotated[Session, Depends(get_db)]) -> UserResponse:
+    """Cancel a requested deletion; the account works as before. Does nothing if none."""
+    cancel_deletion(db, user)
     db.commit()
     return UserResponse.model_validate(user)

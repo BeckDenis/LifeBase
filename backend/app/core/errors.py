@@ -99,4 +99,8 @@ COMMON_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
 }
 AUTH_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorResponse, "description": "Not signed in (code: not_authenticated)"},
+    403: {
+        "model": ErrorResponse,
+        "description": "Account scheduled for deletion (code: account_pending_deletion)",
+    },
 }

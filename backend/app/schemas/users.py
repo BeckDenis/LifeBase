@@ -31,7 +31,22 @@ class UserResponse(BaseModel):
     onboarding_completed_at: datetime | None = Field(
         description="When the first-visit setup was finished; null shows the setup."
     )
+    deletion_scheduled_at: datetime | None = Field(
+        description="When the account will be deleted; null if no deletion is requested."
+    )
     updated_at: datetime
+
+
+class DeletionRequest(BaseModel):
+    """Confirms the deletion: the user types the email of their account."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confirm_email: str = Field(max_length=320)
+
+
+class DeletionScheduled(BaseModel):
+    deletion_scheduled_at: datetime
 
 
 DisplayName = Annotated[

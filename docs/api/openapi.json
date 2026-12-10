@@ -275,6 +275,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Account scheduled for deletion (code: account_pending_deletion)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -397,6 +407,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Account scheduled for deletion (code: account_pending_deletion)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -465,6 +485,174 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "Account scheduled for deletion (code: account_pending_deletion)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/me/deletion": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Request My Deletion",
+        "description": "Schedule the deletion of the account and all its data.\n\nThe user confirms by typing their email (`email_mismatch` otherwise). Every session\nends at once. Until the returned time the user can sign in again and cancel; after\nit the account and its data are deleted for good.",
+        "operationId": "request_account_deletion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeletionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletionScheduled"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request (code: validation_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (code: internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (code: not_authenticated)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account scheduled for deletion (code: account_pending_deletion)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Wrong email (code: email_mismatch)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Cancel My Deletion",
+        "description": "Cancel a requested deletion; the account works as before. Does nothing if none.",
+        "operationId": "cancel_account_deletion",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request (code: validation_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error (code: internal_error)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in (code: not_authenticated)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account scheduled for deletion (code: account_pending_deletion)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -498,6 +686,36 @@
         ],
         "title": "DefaultAvatar",
         "description": "Codes of the default avatar pictures. Clients ship a picture for each code.\n\nThe pictures may be redrawn without changing codes. New codes may be added (an\nadditive API change); existing ones are never removed while installed apps exist."
+      },
+      "DeletionRequest": {
+        "properties": {
+          "confirm_email": {
+            "type": "string",
+            "maxLength": 320,
+            "title": "Confirm Email"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "confirm_email"
+        ],
+        "title": "DeletionRequest",
+        "description": "Confirms the deletion: the user types the email of their account."
+      },
+      "DeletionScheduled": {
+        "properties": {
+          "deletion_scheduled_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Deletion Scheduled At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "deletion_scheduled_at"
+        ],
+        "title": "DeletionScheduled"
       },
       "ErrorBody": {
         "properties": {
@@ -544,7 +762,9 @@
           "registration_closed",
           "account_disabled",
           "account_conflict",
-          "csrf_failed"
+          "csrf_failed",
+          "account_pending_deletion",
+          "email_mismatch"
         ],
         "title": "ErrorCode",
         "description": "All error codes the API can return. Clients keep a translation for each."
@@ -838,6 +1058,19 @@
             "title": "Onboarding Completed At",
             "description": "When the first-visit setup was finished; null shows the setup."
           },
+          "deletion_scheduled_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deletion Scheduled At",
+            "description": "When the account will be deleted; null if no deletion is requested."
+          },
           "updated_at": {
             "type": "string",
             "format": "date-time",
@@ -855,6 +1088,7 @@
           "default_avatar",
           "enabled_sections",
           "onboarding_completed_at",
+          "deletion_scheduled_at",
           "updated_at"
         ],
         "title": "UserResponse",

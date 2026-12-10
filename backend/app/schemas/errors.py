@@ -45,6 +45,13 @@ class ErrorCode(StrEnum):
     # A request that changes data with session cookies did not come from our site.
     CSRF_FAILED = "csrf_failed"
 
+    # Account deletion.
+    # The account is scheduled for deletion: only the profile can be read and the
+    # deletion cancelled until then.
+    ACCOUNT_PENDING_DELETION = "account_pending_deletion"
+    # The email typed to confirm the deletion is not the account's email.
+    EMAIL_MISMATCH = "email_mismatch"
+
 
 class ErrorDetail(BaseModel):
     """One problem in the request, for example a missing or invalid field."""

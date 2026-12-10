@@ -54,6 +54,8 @@
     "account_disabled": "Your account is disabled.",
     "account_conflict": "This Google account is already linked to another user.",
     "csrf_failed": "The request was blocked for security reasons. Reload the page and try again.",
-    "network": "No connection to the server. Check your internet connection."
+    "network": "No connection to the server. Check your internet connection.",
+    "account_pending_deletion": "Your account is scheduled for deletion. Cancel the deletion to use the portal again.",
+    "email_mismatch": "This is not the email of your account."
   }
 }
