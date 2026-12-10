@@ -22,7 +22,7 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlencode
 
-import httpx
+import httpx2
 import jwt
 from pydantic import SecretStr
 
@@ -121,7 +121,7 @@ def _read_flow_cookie(flow_cookie: str | None, state: str, secret_key: SecretStr
 
 
 def _exchange_code(
-    http: httpx.Client,
+    http: httpx2.Client,
     code: str,
     verifier: str,
     client_id: str,
@@ -143,7 +143,7 @@ def _exchange_code(
         )
         response.raise_for_status()
         id_token = response.json()["id_token"]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (httpx2.HTTPError, ValueError, KeyError, TypeError):
         raise SignInError(ErrorCode.SIGN_IN_FAILED) from None
     if not isinstance(id_token, str):
         raise SignInError(ErrorCode.SIGN_IN_FAILED)
@@ -181,7 +181,7 @@ def _identity_from_id_token(id_token: str, client_id: str, nonce: str) -> Google
 
 
 def finish(
-    http: httpx.Client,
+    http: httpx2.Client,
     *,
     code: str,
     state: str,

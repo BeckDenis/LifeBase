@@ -34,7 +34,7 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - The assistant understands both languages and replies in the user's language.
 
 ## Tech stack
-- **Backend:** Python 3.14 (minimum 3.12), FastAPI, SQLAlchemy 2, Alembic (migrations), Pydantic, pydantic-settings, PyJWT (signed access tokens). Virtual environment `.venv` in the repository root. Pinned dependencies: `backend/requirements.txt` (runtime), `backend/requirements-dev.txt` (plus tests and tooling).
+- **Backend:** Python 3.14 (minimum 3.12), FastAPI, SQLAlchemy 2, Alembic (migrations), Pydantic, pydantic-settings, PyJWT (signed access tokens), httpx2 (outgoing HTTP calls and the test client; the successor of httpx with the same API). Virtual environment `.venv` in the repository root. Pinned dependencies: `backend/requirements.txt` (runtime), `backend/requirements-dev.txt` (plus tests and tooling).
 - **Database:** SQLite to start, code kept compatible with PostgreSQL.
 - **Sign-in:** Google via OpenID Connect (no own passwords); Telegram later through the same protocol (see Backlog). The backend issues its own session after the provider confirms the identity.
 - **Web:** React + TypeScript + Vite, PWA (installable to the home screen on Android and iOS), mobile-first, i18n library for translations.
@@ -204,17 +204,17 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 
 1. Development environment: Git, Python, Node, Docker, repository. *(done)*
 2. Backend skeleton: FastAPI, database, migrations, tests, secret scanning, CI. *(done)*
-3. **Authentication and users (Google sign-in).**
+3. **Authentication and users (Google sign-in).** *(done)*
    1. Test coverage in CI (Backlog). *(done)*
    2. Type checking with mypy (Backlog). *(done)*
    3. One error format with codes; a test that every endpoint requires authentication unless listed as public. *(done)*
    4. UUID primary keys as the project convention; `users`, `user_identities` and `allowed_emails` tables and migration. *(done)*
    5. Script to create the first admin, add an allowed email and disable a user (`scripts/manage_users.py`). *(done; revoking the sessions of a disabled user is added in step 7 together with the sessions table)*
-   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`, `PUBLIC_URL`. *(settings done; the author creates the Google client locally)*
+   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`, `PUBLIC_URL`. *(done)*
    7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. Disabling a user revokes their sessions. The `invite` mode is completed in stage 6, when invites exist. *(done)*
    8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection. *(done)*
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests. *(done)*
-   10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs.
+   10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs. *(done)*
 4. **Website skeleton.**
    1. Vite + React + TypeScript in `web/`; pinned Node version; ESLint and Prettier as pre-commit hooks.
    2. Vitest; a `web` CI job (lint, type check, tests, build) with the branch protection updated in the same PR; Dependabot for npm.
@@ -259,6 +259,5 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 
 ## Backlog (technical debt and deferred improvements)
 Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
-- **httpx2 for the test client.** Pytest shows `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead`. Check the Starlette/FastAPI docs for the recommended replacement and switch `backend/requirements-dev.txt`. Trigger: before the warning becomes an error (a Starlette/FastAPI major update, or a Dependabot PR that breaks tests), or at the latest before stage 4.
 - **Telegram sign-in.** Telegram supports OpenID Connect, so it reuses the Google sign-in code. Telegram does not provide an email, so it works as "link Telegram to an existing user" from the profile, stored in `user_identities`. Check whether the bot's registered origins allow local development. Trigger: stage 9 (assistant), when the Telegram bot exists.
 - **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.

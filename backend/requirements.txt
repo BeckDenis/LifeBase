@@ -15,5 +15,6 @@ pydantic==2.14.4
 pydantic-settings==2.16.4
 # Signs and verifies JSON Web Tokens: our access tokens; reads Google's ID tokens.
 PyJWT==2.15.1
-# HTTP client: calls Google during sign-in; also used by FastAPI's TestClient in tests.
-httpx==0.29.0
+# HTTP client (successor of httpx, same API): calls Google during sign-in; also used
+# by FastAPI's TestClient in tests.
+httpx2==2.18.1

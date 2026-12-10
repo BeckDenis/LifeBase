@@ -2,10 +2,10 @@
 
 from collections.abc import Iterator
 
-import httpx
+import httpx2
 
 
-def get_http_client() -> Iterator[httpx.Client]:
+def get_http_client() -> Iterator[httpx2.Client]:
     """FastAPI dependency: an HTTP client for calls to external services."""
-    with httpx.Client() as client:
+    with httpx2.Client() as client:
         yield client

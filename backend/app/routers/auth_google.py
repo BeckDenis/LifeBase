@@ -8,7 +8,7 @@ import logging
 from typing import Annotated
 from urllib.parse import urlencode
 
-import httpx
+import httpx2
 from fastapi import APIRouter, Cookie, Depends
 from fastapi.responses import RedirectResponse
 from pydantic import SecretStr
@@ -86,7 +86,7 @@ def start(settings: Annotated[Settings, Depends(get_settings)]) -> RedirectRespo
 def callback(
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[Session, Depends(get_db)],
-    http: Annotated[httpx.Client, Depends(get_http_client)],
+    http: Annotated[httpx2.Client, Depends(get_http_client)],
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
