@@ -61,6 +61,14 @@ export function fakeApi(user: UserResponse | null): ApiCall[] {
         return json(401, { error: { code: 'not_authenticated' } })
       }
       if (path === '/api/v1/auth/me' && method === 'PATCH') {
+        // A chosen default picture replaces an uploaded one, as in the API.
+        if (
+          body !== null &&
+          typeof body === 'object' &&
+          'default_avatar' in body
+        ) {
+          current = { ...current, avatar_url: null }
+        }
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the page sends a ProfileUpdate
         const { onboarding_completed, ...changes } = body as Partial<
           UserResponse & { onboarding_completed: boolean }
@@ -73,6 +81,22 @@ export function fakeApi(user: UserResponse | null): ApiCall[] {
             : {}),
         }
         return json(200, current)
+      }
+      if (path === '/api/v1/auth/me/avatar' && method === 'PUT') {
+        current = {
+          ...current,
+          avatar_url: '/api/v1/avatars/uploaded',
+          default_avatar: null,
+        }
+        return json(200, current)
+      }
+      if (path === '/api/v1/auth/me/avatar' && method === 'DELETE') {
+        current = { ...current, avatar_url: null }
+        return json(200, current)
+      }
+      if (path === '/api/v1/auth/me/deletion' && method === 'POST') {
+        current = null
+        return json(200, { deletion_scheduled_at: '2026-02-01T12:00:00Z' })
       }
       if (path === '/api/v1/auth/me/deletion' && method === 'DELETE') {
         current = { ...current, deletion_scheduled_at: null }

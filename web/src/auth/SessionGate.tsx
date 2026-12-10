@@ -6,6 +6,7 @@ import { ThemeSync } from '@/theme/ThemeSync'
 import { FullScreen } from './FullScreen'
 import { PendingDeletionPage } from './PendingDeletionPage'
 import {
+  CurrentUserContext,
   isNotSignedIn,
   SIGN_IN_ERROR_PARAM,
   useCurrentUserQuery,
@@ -57,7 +58,9 @@ export function SessionGate() {
   return (
     <>
       <ThemeSync theme={user.theme} />
-      <Outlet />
+      <CurrentUserContext value={user}>
+        <Outlet />
+      </CurrentUserContext>
     </>
   )
 }

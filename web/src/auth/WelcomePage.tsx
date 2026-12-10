@@ -1,13 +1,15 @@
 import { Trans, useTranslation } from 'react-i18next'
-import { Link, Navigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { ErrorCode } from '@/api/generated'
 import { Button } from '@/components/ui/button'
 import { FullScreen } from './FullScreen'
 import { LanguageSwitcher } from './LanguageSwitcher'
 import {
+  formatLongDate,
   GOOGLE_SIGN_IN_URL,
   SIGN_IN_ERROR_PARAM,
   useCurrentUserQuery,
+  type WelcomeState,
 } from './session'
 
 function isErrorCode(value: string): value is ErrorCode {
@@ -16,8 +18,10 @@ function isErrorCode(value: string): value is ErrorCode {
 
 /** The first screen for visitors: sign in with Google. */
 export function WelcomePage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [params] = useSearchParams()
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- router state is set only by useLeavePortal
+  const state = useLocation().state as WelcomeState | null
   const { data: user } = useCurrentUserQuery()
   if (user) {
     return <Navigate to="/" replace />
@@ -37,6 +41,13 @@ export function WelcomePage() {
           <h1 className="text-3xl font-semibold">LifeBase</h1>
           <p className="text-muted-foreground">{t('app.tagline')}</p>
         </div>
+        {state?.deletionScheduledAt ? (
+          <p role="status" className="rounded-lg border px-4 py-3 text-sm">
+            {t('deletion.scheduled', {
+              date: formatLongDate(i18n.language, state.deletionScheduledAt),
+            })}
+          </p>
+        ) : null}
         {problem ? (
           <p
             role="alert"

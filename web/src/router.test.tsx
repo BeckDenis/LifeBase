@@ -81,7 +81,7 @@ describe('pages and navigation of a signed-in user', () => {
     ).toBeInTheDocument()
   })
 
-  it('has a placeholder profile page', async () => {
+  it('opens the profile page', async () => {
     fakeApi(demoUser())
     renderRoute('/profile')
     expect(

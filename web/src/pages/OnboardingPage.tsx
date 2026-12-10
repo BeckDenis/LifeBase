@@ -1,8 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate } from 'react-router'
 import {
-  DefaultAvatar,
   Section,
   type Locale,
   type ProfileUpdate,
@@ -10,6 +9,7 @@ import {
 } from '@/api/generated'
 import { FullScreen } from '@/auth/FullScreen'
 import { useCurrentUserQuery, useSaveProfile } from '@/auth/session'
+import { ChoiceButton } from '@/components/ChoiceButton'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -20,13 +20,12 @@ import {
   nativeLanguageName,
   SUPPORTED_LOCALES,
 } from '@/i18n/locale'
-import { cn } from '@/lib/utils'
-import { defaultAvatarSrc } from '@/profile/avatars'
+import { DefaultAvatarPicker } from '@/profile/DefaultAvatarPicker'
+import { DISPLAY_NAME_MAX_LENGTH } from '@/profile/limits'
 import { THEME_MODES } from '@/theme/theme'
 import { useTheme } from '@/theme/useTheme'
 
 const STEPS = 3
-const NAME_MAX_LENGTH = 100
 
 /** Who may see onboarding: signed-in users who have not finished it yet. */
 export function OnboardingRoute() {
@@ -41,32 +40,6 @@ export function OnboardingRoute() {
     return <Navigate to="/" replace />
   }
   return <OnboardingPage user={user} />
-}
-
-function Choice({
-  selected,
-  onClick,
-  children,
-}: {
-  selected: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        'rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-        selected
-          ? 'border-primary bg-accent text-accent-foreground'
-          : 'hover:bg-accent/50',
-      )}
-    >
-      {children}
-    </button>
-  )
 }
 
 /**
@@ -139,7 +112,7 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
               <Input
                 id="display-name"
                 value={name}
-                maxLength={NAME_MAX_LENGTH}
+                maxLength={DISPLAY_NAME_MAX_LENGTH}
                 onChange={(event) => setName(event.target.value)}
               />
               <p className="text-xs text-muted-foreground">
@@ -148,29 +121,7 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
             </div>
             <div className="space-y-2">
               <p className="text-sm font-medium">{t('profile.avatar')}</p>
-              <div className="grid grid-cols-6 gap-2">
-                {Object.values(DefaultAvatar).map((code, index) => (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={avatar === code}
-                    aria-label={t('profile.avatarOption', {
-                      number: index + 1,
-                    })}
-                    onClick={() => setAvatar(code)}
-                    className={cn(
-                      'rounded-full p-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                      avatar === code && 'ring-2 ring-primary',
-                    )}
-                  >
-                    <img
-                      src={defaultAvatarSrc(code)}
-                      alt=""
-                      className="size-full"
-                    />
-                  </button>
-                ))}
-              </div>
+              <DefaultAvatarPicker selected={avatar} onSelect={setAvatar} />
               <p className="text-xs text-muted-foreground">
                 {t('onboarding.avatarHint')}
               </p>
@@ -187,13 +138,13 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
               <p className="text-sm font-medium">{t('language.label')}</p>
               <div className="flex flex-wrap gap-2">
                 {SUPPORTED_LOCALES.map((locale) => (
-                  <Choice
+                  <ChoiceButton
                     key={locale}
                     selected={i18n.language === locale}
                     onClick={() => void i18n.changeLanguage(locale)}
                   >
                     {nativeLanguageName(t, locale)}
-                  </Choice>
+                  </ChoiceButton>
                 ))}
               </div>
             </div>
@@ -201,13 +152,13 @@ export function OnboardingPage({ user }: { user: UserResponse }) {
               <p className="text-sm font-medium">{t('theme.label')}</p>
               <div className="flex flex-wrap gap-2">
                 {THEME_MODES.map((option) => (
-                  <Choice
+                  <ChoiceButton
                     key={option}
                     selected={mode === option}
                     onClick={() => setMode(option)}
                   >
                     {t(`theme.${option}`)}
-                  </Choice>
+                  </ChoiceButton>
                 ))}
               </div>
             </div>

@@ -1,34 +1,21 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
-import { useCancelAccountDeletion, useSignOut } from '@/api/generated'
+import { useCancelAccountDeletion } from '@/api/generated'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/i18n/errors'
 import { FullScreen } from './FullScreen'
-import { useStoreProfile } from './session'
+import { formatLongDate, useSignOutAndLeave, useStoreProfile } from './session'
 
 /** The only page for an account scheduled for deletion: cancel it or sign out. */
 export function PendingDeletionPage({ scheduledAt }: { scheduledAt: string }) {
   const { t, i18n } = useTranslation()
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const store = useStoreProfile()
   const [error, setError] = useState<unknown>(null)
   const cancel = useCancelAccountDeletion({
     mutation: { onSuccess: store, onError: setError },
   })
-  const signOut = useSignOut({
-    mutation: {
-      onSettled: () => {
-        queryClient.clear()
-        void navigate('/welcome', { replace: true })
-      },
-    },
-  })
-  const date = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'long',
-  }).format(new Date(scheduledAt))
+  const signOut = useSignOutAndLeave()
+  const date = formatLongDate(i18n.language, scheduledAt)
 
   return (
     <FullScreen>
