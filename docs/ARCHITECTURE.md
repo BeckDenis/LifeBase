@@ -1,6 +1,6 @@
 # LifeBase architecture
 
-This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started); the product vision and the author's decisions are in [PRODUCT.md](PRODUCT.md).
+This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started).
 
 > **Status legend.** ✅ implemented · 🗓️ designed, not implemented yet. The project is early: the backend skeleton and the delivery pipeline exist, features come next.
 
@@ -83,9 +83,9 @@ LifeBase/
 │   └── tests/                  pytest tests
 ├── scripts/                    Helper scripts (test runner for the pre-push hook)
 ├── seed/                       Made-up demo data only
-├── docs/                       This document, product vision (PRODUCT.md), design notes
+├── docs/                       This document and future design notes
 ├── web/, android/, ios/        🗓️ Clients
-└── private/, data/             Excluded from Git: real import data, local database
+└── private/, data/             Excluded from Git: real import data, local notes, local database
 ```
 
 ## 4. Backend
