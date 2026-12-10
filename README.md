@@ -26,8 +26,11 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - Uses the same API as the apps, with confirmation for bulk actions and an operation log.
 
 **Accounts**
-- Sign-in with Google; no passwords are stored.
-- Profile with a display name and the interface language.
+- Sign-in with Google; no passwords are stored. A privacy policy in both languages.
+- A short first-visit setup (name, avatar, language, theme, sections) that can be skipped.
+- Profile: display name, avatar (a default picture or your own photo), language, light or dark theme, and the sections you use; changes save at once.
+- Each user turns on the sections they need; the menu and the home page show only those.
+- Account deletion with a 30-day grace period, cancelled by signing in again.
 - Sessions can be ended at once: signing out or disabling a user takes effect immediately.
 
 **Two languages**
@@ -89,7 +92,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - [x] Stack selection and architecture design
 - [x] Backend skeleton: FastAPI, database, migrations, tests, CI
 - [x] Authentication and users (Google sign-in)
-- [ ] Website skeleton: React, translations, generated API client
+- [x] Website skeleton: React, translations, generated API client, sign-in, profile
 - [ ] VPS deployment, HTTPS, backups, monitoring
 - [ ] Watchlist: shared lists, invites, TMDB
 - [ ] Workouts: program, sets, statistics
@@ -175,7 +178,7 @@ There is no public sign-up page: an administrator manages access with a script (
 .\.venv\Scripts\python.exe scripts\manage_users.py --help                        # all commands
 ```
 
-To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`), create yourself as admin with your Google email, start the server and the website and open http://localhost:5173/api/v1/auth/google/start (use `localhost`, not `127.0.0.1`). The website's development server forwards `/api` to the backend, so `PUBLIC_URL` is `http://localhost:5173` and the redirect URI registered in the Google client is `http://localhost:5173/api/v1/auth/google/callback`. After signing in, http://localhost:5173/api/v1/auth/me shows your profile.
+To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`), create yourself as admin with your Google email, start the server and the website, open http://localhost:5173 (use `localhost`, not `127.0.0.1`) and press "Sign in with Google". The website's development server forwards `/api` to the backend, so `PUBLIC_URL` is `http://localhost:5173` and the redirect URI registered in the Google client is `http://localhost:5173/api/v1/auth/google/callback`. After the first sign-in the website asks for a name, avatar, language, theme and sections (each step can be skipped); everything can be changed later on the profile page. Signing in from a phone on the same Wi-Fi does not work, because Google returns to `localhost`; that is solved by deployment with a real domain.
 
 ## Repository layout
 

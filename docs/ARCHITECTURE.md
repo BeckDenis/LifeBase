@@ -2,7 +2,7 @@
 
 This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started).
 
-> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend skeleton, the delivery pipeline and authentication (Google sign-in, sessions, profile) exist; the website and the data sections come next.
+> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion) and the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections) exist; deployment and the data sections come next.
 
 ## 1. Overview
 
@@ -43,9 +43,9 @@ flowchart LR
 
 | Component | Status | Responsibility |
 |---|---|---|
-| Backend API | ✅ skeleton and authentication | Business logic, validation, access control, persistence |
-| Database | ✅ users, identities, sessions | Stores all data; the only place real data lives |
-| Web app (PWA) | 🗓️ | UI for phones and desktop, installable to the home screen |
+| Backend API | ✅ skeleton, authentication and profile | Business logic, validation, access control, persistence |
+| Database | ✅ users, identities, sessions, enabled sections | Stores all data; the only place real data lives |
+| Web app (PWA) | 🚧 sign-in, onboarding, profile, layout; sections and PWA next | UI for phones and desktop, installable to the home screen |
 | Android, iOS apps | 🗓️ | Native clients of the same API |
 | Telegram bot, MCP connector | 🗓️ | Assistant entry points; act through the API with limited permissions |
 | TMDB | 🗓️ | Search and metadata for titles, cached in our database |
@@ -79,24 +79,30 @@ LifeBase/
 │   │   │   ├── security.py     require_auth: the dependency that protects endpoints
 │   │   │   └── storage.py      File storage for user uploads (a directory now, S3-compatible later)
 │   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users
-│   │   ├── routers/            HTTP endpoints (health, auth so far)
-│   │   ├── schemas/            Pydantic request/response schemas (error format so far)
+│   │   ├── routers/            HTTP endpoints (health, auth, Google sign-in, avatars)
+│   │   ├── schemas/            Pydantic request/response schemas (error format, users, auth)
 │   │   ├── services/           Business logic (users, profile, avatars, account deletion; later external APIs, bulk operations)
 │   │   └── cli/                Command-line tools for administrators (manage_users)
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
-├── web/                        🚧 Website (React, TypeScript, Vite); skeleton so far
+├── web/                        🚧 Website (React, TypeScript, Vite): sign-in, onboarding, profile; sections come with their stages
 │   ├── package.json            npm scripts (dev, build, lint, format, typecheck) and dependencies
 │   ├── .node-version           Node.js version (26 LTS)
 │   ├── .oxlintrc.json          Lint rules (oxlint, type-aware)
 │   ├── vite.config.ts          Build, dev server and test settings (coverage threshold)
 │   ├── orval.config.ts         API client generation from docs/api/openapi.json
 │   ├── components.json         shadcn/ui settings (where `npx shadcn add` puts components)
+│   ├── .env.example            Build settings (VITE_*): compiled into the website, never secrets
+│   ├── public/avatars/         Default avatar pictures (temporary until the author's illustrations)
 │   └── src/                    Application code; tests next to the code (*.test.tsx)
 │       ├── index.css           Theme variables for light and dark (the whole look in one place)
 │       ├── components/ui/      shadcn/ui components, copied into the repository and ours to change
+│       ├── components/         Our own shared components (choice buttons)
+│       ├── auth/               Session gate, welcome screen, pending-deletion page, profile query helpers
+│       ├── profile/            Avatars: default picker, user picture, upload limits
 │       ├── layout/             Page frame: bottom tabs on phones, side menu on desktop
-│       ├── pages/              Pages (home summary, placeholders for later steps)
+│       ├── pages/              Pages: home summary, onboarding, profile, privacy policy, placeholders
+│       ├── test/               Test helpers: rendering with providers, an in-memory fake API
 │       ├── theme/              Light / dark / system theme
 │       ├── sections.ts         Registry of sections; navigation and home cards are built from it
 │       ├── router.tsx          Addresses of pages (React Router)
@@ -193,7 +199,7 @@ The portal is bilingual (English and Russian) from day one. The rule that makes 
 
 - The API returns data and codes: statuses (`want`, `done`), kinds (`movie`, `anime`), error codes (`title_not_found`). It never returns UI phrases.
 - ✅ Each client translates codes with its own translation files. The website uses react-i18next with one JSON file per language (`web/src/locales/`); keys are typed, and tests check that every language has the same keys and that every API error code is translated.
-- ✅ The user's language is stored in the profile (`users.locale`, changed with `PATCH /auth/me`). Before sign-in the website uses the browser's preferred language (or the build-time default `VITE_DEFAULT_LOCALE`); after sign-in it switches to the profile's language. `<html lang>` follows the current language.
+- ✅ The user's language is stored in the profile (`users.locale`, changed with `PATCH /auth/me`). Before sign-in the website uses the browser's preferred language (or the build-time default `VITE_DEFAULT_LOCALE`); after sign-in it switches to the profile's language, except during onboarding, where the language chosen on the welcome screen stays until the user saves one. `<html lang>` follows the current language. Dates are formatted with the browser's `Intl` in the current language.
 - 🗓️ Reference data that users see (genres) stores names in both languages; user-generated content (notes, exercise names) is not translated.
 
 Why: translations live where the text is shown, so web, mobile and the bot can each format text for their screen, and adding a language does not touch the backend logic.
@@ -252,6 +258,8 @@ The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 - Onboarding has at most three steps (name and avatar, language and theme, sections with nothing preselected), each can be skipped, and the profile is saved once at the end. Sections get their own short setup when they are first used.
 - The profile page (`/profile`) saves every change at once, like phone settings (the name has its own Save button): name, avatar (a default picture or an upload, checked for size before it is sent), language, theme, enabled sections, sign-out and account deletion, which needs the account's email typed in and then shows the deletion date on the welcome screen.
 - After sign-in the profile decides the language (`LocaleSync`), the theme (`ThemeSync`) and which sections appear in the navigation and on the home page.
+- Pages get the signed-in user from the gate (`useCurrentUser`, a React context), not from the query cache directly, so a page never renders without a user when the cache is cleared at sign-out or deletion.
+- Website tests (Vitest, Testing Library) render whole routes against an in-memory fake API (`web/src/test/fakeApi.ts`) with made-up users, so flows such as onboarding or account deletion are tested end to end in the browser code without a backend.
 - Website build settings (`VITE_*`, see `web/.env.example`) are compiled into the website and visible to everyone, so they never hold secrets.
 
 ### Local development
@@ -277,6 +285,7 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
 | Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
+| Profile changes save at once, like phone settings | One Save button for the whole page | Nothing is lost by leaving the page, and it is how settings work on the phones the portal is mostly used on; only the free-text name has its own Save button |
 | React Router | TanStack Router | The most used React router, mature and simple; used for plain browser routing without server rendering, since all logic lives in the API |
 | Files: product files in the repository, user files behind a storage layer (`core/storage.py`) | Files in the database; an object storage service from day one | A directory inside the backed-up data folder costs nothing and is simple to back up; the storage interface lets configuration switch to an S3-compatible bucket when several backend instances or many files need it; user files never enter the public repository |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
