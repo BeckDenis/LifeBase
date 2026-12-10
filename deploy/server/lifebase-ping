@@ -1,0 +1,24 @@
+#!/bin/sh
+# Reports the result of a LifeBase job to Healthchecks.io, which alerts (Telegram) when a
+# report is missing or failed. Used as ExecStopPost= in the job's systemd unit, so it
+# runs after both success and failure and reads systemd's SERVICE_RESULT.
+# Usage: lifebase-ping <site|backup|purge>
+# Ping URLs: /etc/lifebase/monitoring.env (not in the repository).
+set -eu
+
+. /etc/lifebase/monitoring.env
+
+case "${1:-}" in
+    site) url=${HC_SITE_URL:-} ;;
+    backup) url=${HC_BACKUP_URL:-} ;;
+    purge) url=${HC_PURGE_URL:-} ;;
+    *) echo "usage: lifebase-ping <site|backup|purge>" >&2; exit 2 ;;
+esac
+[ -n "$url" ] || exit 0
+
+if [ "${SERVICE_RESULT:-success}" = success ]; then
+    suffix=""
+else
+    suffix="/fail"
+fi
+curl -fsS --max-time 10 --retry 3 --output /dev/null "$url$suffix" || echo "ping failed" >&2

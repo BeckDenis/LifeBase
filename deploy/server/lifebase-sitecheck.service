@@ -1,0 +1,13 @@
+# Checks the site from the outside path (DNS, HTTPS certificate, Caddy, backend, database)
+# and reports to Healthchecks.io. If the server is down, no report arrives and
+# Healthchecks.io alerts. Started every 5 minutes by lifebase-sitecheck.timer.
+[Unit]
+Description=LifeBase: site health check
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/usr/local/bin/lifebase-sitecheck
+ExecStopPost=/usr/local/bin/lifebase-ping site

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fails unless the site answers its health check through the public address
+# (DNS, HTTPS certificate, Caddy, backend and database). Run by lifebase-sitecheck.service.
+set -eu
+
+. /etc/lifebase/monitoring.env
+body=$(curl -fsS --max-time 20 "$SITE_URL/api/v1/health")
+case "$body" in
+    *'"status":"ok"'*) ;;
+    *) echo "unexpected health response" >&2; exit 1 ;;
+esac

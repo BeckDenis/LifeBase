@@ -135,3 +135,21 @@ sudo systemctl enable --now lifebase-backup.timer
 **Restoring** into the running installation: `sudo lifebase-restore` restores the latest daily snapshot (`--list` shows them, a snapshot ID restores that one). It first saves the current data as a snapshot tagged `pre-restore`, so a restore can itself be undone, then stops the containers, replaces the database and files and starts again; migrations run first. Everything written after the chosen snapshot is lost.
 
 **A new server** from scratch: prepare it with sections 2-7, install restic and the scripts, run `lifebase-backup-setup` with the same values, restore the latest snapshot into a temporary directory (`restic restore latest --target /tmp/r`), copy `server.env` to `~/lifebase/.env`, deploy with `scripts/deploy.py`, then `sudo lifebase-restore`, and point DNS to the new address.
+
+## 11. Monitoring
+
+[Healthchecks.io](https://healthchecks.io/) (free plan) watches three "heartbeats" and alerts in Telegram (and by email) when one is late or reports a failure:
+
+| Check | Sent by | Expected | Alert after |
+|---|---|---|---|
+| Site | `lifebase-sitecheck.timer`, every 5 minutes: `lifebase-sitecheck` requests `/api/v1/health` through the public address, so DNS, the certificate, Caddy, the backend and the database are all checked | every 5 minutes | 10 minutes without a report |
+| Backup | `lifebase-backup.service` | daily | 2 hours late, or at once on failure |
+| Account purge | `lifebase-purge.service` | daily | 2 hours late, or at once on failure |
+
+Each job reports through `lifebase-ping`, set as `ExecStopPost=` in its systemd unit: it runs after success and after failure and sends `/fail` when systemd's `SERVICE_RESULT` is not `success`. If the server itself is down, no reports arrive and the missing heartbeat raises the alert; that is why the watcher is outside. A case it does not catch: the server is up and can reach out, but incoming traffic is blocked.
+
+The ping URLs live in `/etc/lifebase/monitoring.env` (`SITE_URL`, `HC_SITE_URL`, `HC_BACKUP_URL`, `HC_PURGE_URL`; root and the `ubuntu` group only), never in the repository. An empty URL disables that report.
+
+**Logs.** Container logs are capped in `docker-compose.yml` (3 files of 10 MB per container). The system journal is capped at 500 MB and one month by `deploy/server/journald-lifebase.conf` (installed to `/etc/systemd/journald.conf.d/lifebase.conf`). Read them with `docker compose ... logs` in `~/lifebase` and `journalctl -u lifebase-backup` (or another unit).
+
+**Updates of the images.** Dependabot proposes new base images (`python`, `node`, `caddy`) weekly; the images are rebuilt on every merge to `main` and reach the server with the next deployment.
