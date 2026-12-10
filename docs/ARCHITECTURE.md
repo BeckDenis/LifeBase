@@ -78,7 +78,7 @@ LifeBase/
 │   │   │   ├── errors.py       ApiError and conversion of every error to the one format
 │   │   │   └── security.py     require_auth: the dependency that protects endpoints
 │   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users
-│   │   ├── routers/            HTTP endpoints (health so far)
+│   │   ├── routers/            HTTP endpoints (health, auth so far)
 │   │   ├── schemas/            Pydantic request/response schemas (error format so far)
 │   │   ├── services/           Business logic (user administration so far; later external APIs, bulk operations)
 │   │   └── cli/                Command-line tools for administrators (manage_users)
@@ -144,7 +144,10 @@ Why SQLite first: zero administration and trivial backups for a handful of users
 - Dates are ISO 8601 with a time zone; units are kg, meters and seconds.
 - ✅ Errors: one body for every error, `{"error": {"code": "not_found"}}`, with optional `details` (location and type of each invalid field, never the submitted values). Codes come from one list (`ErrorCode`) that clients translate. Unexpected errors are logged on the server and answered with `internal_error` only. The format is in the OpenAPI schema, so generated clients get it typed.
 - ✅ Secure by default: routers are registered either as public or as protected; protected ones get the `require_auth` dependency and are marked with a security scheme in OpenAPI (cookie for the web, bearer token for apps). A test reads the OpenAPI schema and calls every protected endpoint without credentials, so a forgotten check cannot reach `main`. Until sign-in exists, `require_auth` rejects every request.
-- 🗓️ Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend applies the registration mode from configuration (`allowlist` by default, `invite` or `open`) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
+- 🚧 Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend applies the registration mode from configuration (`allowlist` by default, `invite` or `open`) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
+  - ✅ Sessions (`services/auth_sessions.py`, table `auth_sessions`): the access token is a JWT signed with `SECRET_KEY` (HS256 only, 15 minutes) that names the user and the session; the refresh token is a random string (30 days) of which only the SHA-256 hash is stored. Every request checks the signature *and* the session row (not revoked, not expired, user active), so signing out or disabling a user takes effect at once. The check reads the database, never process memory, so the backend stays stateless.
+  - ✅ `require_auth` returns the signed-in user (`CurrentUser` in endpoint signatures); it accepts the token from the `access_token` cookie (web) or an `Authorization: Bearer` header (mobile apps). `GET /auth/me` returns the user's profile.
+  - Next: Google sign-in endpoints, then refresh with rotation, sign-out and CSRF protection.
 
 ```mermaid
 sequenceDiagram
