@@ -1,4 +1,4 @@
-"""Проверка, что сервер запущен и отвечает."""
+"""Liveness check: the server is up and responding."""
 
 from typing import Annotated
 

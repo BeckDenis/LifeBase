@@ -1,14 +1,14 @@
-# Проверки, которые Git запускает автоматически.
-# Установка хуков (один раз после клонирования):
+# Checks that Git runs automatically.
+# Install the hooks (once after cloning):
 #   .\.venv\Scripts\python.exe -m pre_commit install
-# Проверить все файлы вручную:
+# Run all checks manually:
 #   .\.venv\Scripts\python.exe -m pre_commit run --all-files
 
 default_install_hook_types: [pre-commit, pre-push]
 default_stages: [pre-commit]
 
 repos:
-  # Мелкие проверки гигиены файлов.
+  # Basic file hygiene.
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -22,13 +22,13 @@ repos:
       - id: mixed-line-ending
         args: [--fix=lf]
 
-  # Поиск секретов (токены, ключи, пароли) в изменениях перед коммитом.
+  # Secret detection (tokens, keys, passwords) in staged changes.
   - repo: https://github.com/gitleaks/gitleaks
     rev: v8.30.0
     hooks:
       - id: gitleaks
 
-  # Линтер и форматтер Python.
+  # Python linter and formatter.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6
     hooks:
@@ -36,9 +36,20 @@ repos:
         args: [--fix]
       - id: ruff-format
 
-  # Тесты бэкенда перед отправкой на GitHub (git push).
   - repo: local
     hooks:
+      # The project is written in English. Russian text is allowed only in the Russian README,
+      # Russian UI translation files and demo data.
+      # pygrep matches raw bytes: Cyrillic (U+0400..U+04FF) in UTF-8 is a lead byte D0..D3
+      # followed by a continuation byte 80..BF; no other character starts with D0..D3.
+      - id: english-only
+        name: no Cyrillic outside Russian translations
+        language: pygrep
+        entry: '[\xD0-\xD3][\x80-\xBF]'
+        types: [text]
+        exclude: ^(README\.ru\.md|seed/.*|web/.*/locales/ru/.*)$
+
+      # Backend tests before sending changes to GitHub (git push).
       - id: backend-tests
         name: backend tests (pytest)
         entry: python scripts/run_backend_tests.py

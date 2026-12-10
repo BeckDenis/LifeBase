@@ -1,8 +1,8 @@
-"""Запускает тесты бэкенда интерпретатором из .venv проекта.
+"""Run the backend tests with the interpreter from the project's .venv.
 
-Используется хуком pre-push: pre-commit запускает хуки в своём окружении,
-где нет зависимостей проекта, поэтому скрипт находит .venv сам.
-Работает на Windows (.venv/Scripts) и Linux/macOS (.venv/bin).
+Used by the pre-push hook: pre-commit runs hooks in its own environment without the
+project's dependencies, so this script locates .venv itself.
+Works on Windows (.venv/Scripts) and Linux/macOS (.venv/bin).
 """
 
 import subprocess
@@ -19,7 +19,7 @@ CANDIDATES = [
 def main() -> int:
     python = next((p for p in CANDIDATES if p.exists()), None)
     if python is None:
-        print("Не найдено виртуальное окружение .venv в корне репозитория.", file=sys.stderr)
+        print("Virtual environment .venv not found in the repository root.", file=sys.stderr)
         return 1
     return subprocess.call([str(python), "-m", "pytest", "backend", "-q"], cwd=REPO_ROOT)
 

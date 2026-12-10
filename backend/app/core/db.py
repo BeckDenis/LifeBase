@@ -1,7 +1,7 @@
-"""Подключение к базе данных.
+"""Database connection.
 
-Код приложения работает с БД только через SQLAlchemy и не зависит от конкретной СУБД.
-Особенности SQLite собраны здесь, в create_db_engine.
+Application code talks to the database only through SQLAlchemy and does not depend on
+a particular DBMS. SQLite specifics are kept here, in create_db_engine.
 """
 
 from collections.abc import Iterator
@@ -16,18 +16,18 @@ from app.core.config import get_settings
 
 
 def create_db_engine(url: str) -> Engine:
-    """Создаёт движок SQLAlchemy по адресу из настроек."""
+    """Create a SQLAlchemy engine for the given database URL."""
     parsed = make_url(url)
     if parsed.get_backend_name() != "sqlite":
-        # PostgreSQL и другие серверные СУБД: проверяем соединение перед использованием.
+        # PostgreSQL and other server databases: check the connection before use.
         return create_engine(url, pool_pre_ping=True)
 
-    # SQLite: создаём папку под файл базы.
+    # SQLite: make sure the directory for the database file exists.
     if parsed.database and parsed.database != ":memory:":
         Path(parsed.database).parent.mkdir(parents=True, exist_ok=True)
-    # FastAPI обслуживает запросы в разных потоках, SQLite по умолчанию это запрещает.
+    # FastAPI serves requests in several threads; SQLite forbids that by default.
     engine = create_engine(url, connect_args={"check_same_thread": False})
-    # SQLite по умолчанию не проверяет внешние ключи, включаем для каждого соединения.
+    # SQLite does not enforce foreign keys by default; enable them on every connection.
     event.listen(engine, "connect", _enable_sqlite_foreign_keys)
     return engine
 
@@ -49,6 +49,6 @@ def get_session_factory() -> sessionmaker[Session]:
 
 
 def get_db() -> Iterator[Session]:
-    """Зависимость FastAPI: сессия БД на время одного запроса."""
+    """FastAPI dependency: a database session for the duration of one request."""
     with get_session_factory()() as session:
         yield session

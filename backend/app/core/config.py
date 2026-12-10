@@ -1,7 +1,7 @@
-"""Настройки приложения.
+"""Application settings.
 
-Все значения приходят из переменных окружения (или файла .env в корне репозитория).
-В коде нет секретов и адресов: только безопасные значения по умолчанию для разработки.
+All values come from environment variables (or the .env file in the repository root).
+The code holds no secrets or addresses: only safe defaults for local development.
 """
 
 from functools import lru_cache
@@ -12,7 +12,7 @@ from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
-# Корень репозитория: backend/app/core/config.py -> три уровня вверх.
+# Repository root: backend/app/core/config.py -> three levels up.
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -23,18 +23,18 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Название приложения: показывается в /docs и в ответе /health.
+    # Application name: shown in /docs and returned by /health.
     app_name: str = "LifeBase"
-    # Окружение: development локально, production на сервере.
+    # Environment: development locally, production on the server.
     app_env: Literal["development", "test", "production"] = "development"
-    # Адрес БД в формате SQLAlchemy. Для перехода на PostgreSQL меняется только он.
+    # Database URL in SQLAlchemy format. Switching to PostgreSQL changes only this value.
     database_url: str = "sqlite:///data/lifebase.db"
 
     @field_validator("database_url")
     @classmethod
     def _resolve_relative_sqlite_path(cls, value: str) -> str:
-        """Относительный путь к файлу SQLite считается от корня репозитория,
-        а не от папки, из которой запущена команда."""
+        """Resolve a relative SQLite file path from the repository root,
+        not from the directory the command was started in."""
         url = make_url(value)
         database = url.database
         if (
@@ -43,13 +43,13 @@ class Settings(BaseSettings):
             and database != ":memory:"
             and not Path(database).is_absolute()
         ):
-            # Подставляем путь в исходную строку: при пересборке URL SQLAlchemy
-            # экранировала бы двоеточие диска Windows (C: -> C%3A).
+            # Substitute the path in the original string: re-rendering the URL with
+            # SQLAlchemy would escape the Windows drive colon (C: -> C%3A).
             return value.replace(database, (REPO_ROOT / database).as_posix(), 1)
         return value
 
 
 @lru_cache
 def get_settings() -> Settings:
-    """Возвращает настройки (читаются один раз и переиспользуются)."""
+    """Return the settings (read once and reused)."""
     return Settings()

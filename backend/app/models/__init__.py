@@ -1,4 +1,4 @@
-"""Модели БД. Каждая новая модель импортируется здесь, чтобы её видел Alembic."""
+"""Database models. Import every new model here so Alembic can see it."""
 
 from app.models.base import Base
 

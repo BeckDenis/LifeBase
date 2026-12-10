@@ -1,4 +1,4 @@
-"""Шаблон .env.example должен совпадать с настройками в коде."""
+""".env.example must match the settings defined in code."""
 
 from dotenv import dotenv_values
 

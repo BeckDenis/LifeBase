@@ -1,4 +1,4 @@
 [tool.pytest.ini_options]
-# Папка backend/ добавляется в путь импорта, чтобы тесты видели пакет app.
+# Put backend/ on the import path so tests can import the app package.
 pythonpath = ["."]
 testpaths = ["tests"]

@@ -1,4 +1,4 @@
-"""Подключение к БД и миграции Alembic."""
+"""Database connection and Alembic migrations."""
 
 from pathlib import Path
 
@@ -16,7 +16,7 @@ ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
 @pytest.fixture
 def db_url(tmp_path: Path) -> str:
-    """Временная база в папке теста: настоящая data/lifebase.db не затрагивается."""
+    """A temporary database in the test folder: the real data/lifebase.db is untouched."""
     return f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
 
 
@@ -40,7 +40,7 @@ def current_revision(db_url: str) -> str | None:
 
 
 def test_alembic_ini_is_ascii() -> None:
-    """На Windows Alembic читает alembic.ini в системной кодировке, кириллица его ломает."""
+    """On Windows Alembic reads alembic.ini in the system locale encoding; non-ASCII breaks it."""
     ALEMBIC_INI.read_bytes().decode("ascii")
 
 
@@ -58,7 +58,7 @@ def test_migrations_upgrade_to_head_and_downgrade_to_base(
 
 
 def test_models_match_migrations(alembic_config: Config) -> None:
-    """Если модель изменили, а миграцию не создали, тест упадёт."""
+    """Fails if a model was changed without a matching migration."""
     command.upgrade(alembic_config, "head")
 
     command.check(alembic_config)
