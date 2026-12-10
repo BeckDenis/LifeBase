@@ -19,7 +19,7 @@ from tests.conftest import TEST_SECRET_KEY
 REFRESH = "/api/v1/auth/refresh"
 LOGOUT = "/api/v1/auth/logout"
 ME = "/api/v1/auth/me"
-SITE = {"Origin": "http://localhost:8000"}
+SITE = {"Origin": "http://localhost:5173"}
 
 
 @pytest.fixture
@@ -243,7 +243,7 @@ def test_referer_from_our_site_is_accepted_without_origin(
     tokens = new_session(db_session, user, ClientType.WEB)
 
     response = browser(client, tokens).post(
-        REFRESH, headers={"Referer": "http://localhost:8000/watchlists"}
+        REFRESH, headers={"Referer": "http://localhost:5173/watchlists"}
     )
 
     assert response.status_code == 200

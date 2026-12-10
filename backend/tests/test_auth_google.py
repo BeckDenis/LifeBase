@@ -28,7 +28,7 @@ from app.services.google_oidc import TOKEN_ENDPOINT
 CLIENT_ID = "made-up-client-id.apps.googleusercontent.com"
 START = "/api/v1/auth/google/start"
 CALLBACK = "/api/v1/auth/google/callback"
-SITE = "http://localhost:8000/"
+SITE = "http://localhost:5173/"
 EMAIL = "demo@example.test"
 
 
@@ -142,7 +142,7 @@ def test_start_redirects_to_google_with_pkce(client: TestClient, google: FakeGoo
         google_oidc.AUTHORIZATION_ENDPOINT
     )
     assert query["client_id"] == CLIENT_ID
-    assert query["redirect_uri"] == "http://localhost:8000/api/v1/auth/google/callback"
+    assert query["redirect_uri"] == "http://localhost:5173/api/v1/auth/google/callback"
     assert query["response_type"] == "code"
     assert query["scope"] == "openid email profile"
     assert query["code_challenge_method"] == "S256"
@@ -211,7 +211,7 @@ def test_token_request_proves_pkce_and_sends_the_secret(
     assert challenge.decode() == query["code_challenge"]
     assert sent["code"] == ["made-up-code"]
     assert sent["client_secret"] == ["made-up-client-secret"]
-    assert sent["redirect_uri"] == ["http://localhost:8000/api/v1/auth/google/callback"]
+    assert sent["redirect_uri"] == ["http://localhost:5173/api/v1/auth/google/callback"]
 
 
 def test_existing_admin_is_linked_by_email(

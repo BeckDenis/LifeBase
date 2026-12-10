@@ -225,6 +225,10 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 
 The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 
+### Local development
+
+The website's development server (Vite, http://localhost:5173) forwards every `/api` request to the backend (port 8000). The browser sees the website and the API on one origin, exactly as in production behind Caddy, so session cookies, the CSRF `Origin` check and the Google redirect work locally without CORS. Locally `PUBLIC_URL` is therefore the development server's address.
+
 ## 8. Deployment 🗓️
 
 One VPS running Docker Compose: the backend container, the web app's static files and Caddy as a reverse proxy with automatic HTTPS. Configuration comes from environment variables on the server. There are no microservices, queues or orchestrators: one backend serves thousands of users, and these would add operational cost without benefit. The server is sized for the real small group; if the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows.

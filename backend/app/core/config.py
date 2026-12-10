@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///data/lifebase.db"
 
     # Address where users open the site. Sign-in redirect URLs are built from it.
-    public_url: str = "http://localhost:8000"
+    public_url: str = "http://localhost:5173"
     # Signs the session tokens. Secret; required in production (at least 32 characters).
     secret_key: SecretStr | None = None
     # Who can sign up: "allowlist" (emails added by scripts/manage_users.py),
