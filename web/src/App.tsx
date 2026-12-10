@@ -1,14 +1,15 @@
-import { useTranslation } from 'react-i18next'
-import { LocaleSync } from './i18n/LocaleSync'
+import { useState } from 'react'
+import { RouterProvider } from 'react-router'
+import { LocaleSync } from '@/i18n/LocaleSync'
+import { createRouter } from '@/router'
+import { ThemeProvider } from '@/theme/ThemeProvider'
 
-/** Placeholder page until the layout and sign-in pages exist (steps 4.6-4.10). */
 export default function App() {
-  const { t } = useTranslation()
+  const [router] = useState(createRouter)
   return (
-    <main style={{ padding: '2rem' }}>
+    <ThemeProvider>
       <LocaleSync />
-      <h1>LifeBase</h1>
-      <p>{t('app.tagline')}</p>
-    </main>
+      <RouterProvider router={router} />
+    </ThemeProvider>
   )
 }

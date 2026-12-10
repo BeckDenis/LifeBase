@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
@@ -8,7 +10,11 @@ const apiTarget = process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:8000'
 
 // https://vite.dev/config/ and https://vitest.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
+  resolve: {
+    // "@/components/..." instead of long relative paths (also in tsconfig.app.json).
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   server: {
     // Fixed port: PUBLIC_URL and the Google client's redirect URL point to it.
     port: 5173,
@@ -33,6 +39,8 @@ export default defineConfig({
         'src/**/*.test.{ts,tsx}',
         // Generated from the OpenAPI schema; our code that wraps it is tested.
         'src/api/generated.ts',
+        // shadcn/ui components copied from the library; our pages using them are tested.
+        'src/components/ui/**',
       ],
       reporter: ['text', 'html'],
       // CI fails when coverage drops below these values.

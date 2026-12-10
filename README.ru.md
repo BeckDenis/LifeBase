@@ -66,7 +66,7 @@ flowchart LR
 |---|---|
 | Бэкенд | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, httpx2 |
 | База данных | SQLite (с возможностью перехода на PostgreSQL) |
-| Веб | React, TypeScript 7, Vite, TanStack Query, клиент API генерируется orval, PWA |
+| Веб | React, TypeScript 7, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query, клиент API генерируется orval, PWA |
 | Тесты | pytest с покрытием (pytest-cov), Vitest |
 | Качество кода | pre-commit, ruff, mypy (строгий режим), oxlint (с учётом типов), Prettier, gitleaks |
 | Развёртывание | Docker Compose, Caddy |

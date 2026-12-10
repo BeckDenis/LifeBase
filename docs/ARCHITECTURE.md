@@ -90,7 +90,16 @@ LifeBase/
 │   ├── .oxlintrc.json          Lint rules (oxlint, type-aware)
 │   ├── vite.config.ts          Build, dev server and test settings (coverage threshold)
 │   ├── orval.config.ts         API client generation from docs/api/openapi.json
+│   ├── components.json         shadcn/ui settings (where `npx shadcn add` puts components)
 │   └── src/                    Application code; tests next to the code (*.test.tsx)
+│       ├── index.css           Theme variables for light and dark (the whole look in one place)
+│       ├── components/ui/      shadcn/ui components, copied into the repository and ours to change
+│       ├── layout/             Page frame: bottom tabs on phones, side menu on desktop
+│       ├── pages/              Pages (home summary, placeholders for later steps)
+│       ├── theme/              Light / dark / system theme
+│       ├── sections.ts         Registry of sections; navigation and home cards are built from it
+│       ├── router.tsx          Addresses of pages (React Router)
+│       ├── api/  i18n/  locales/  Generated API client, translations
 ├── scripts/                    Entry points: manage_users.py (users and allow-list), export_openapi.py (API schema), run_in_venv.py and run_in_web.py (hooks)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document, design notes and api/openapi.json (the API contract)
@@ -255,6 +264,8 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | Watchlists owned by a user, shared by invitation; registration mode in configuration | One watchlist for all users; no sign-up at all | Works both for a closed group and for many unrelated users; the real deployment stays closed |
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
+| Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
+| React Router | TanStack Router | The most used React router, mature and simple; used for plain browser routing without server rendering, since all logic lives in the API |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | oxlint + Prettier for the website | ESLint | The official Vite template uses oxlint; it is much faster and checks types through the TypeScript 7 compiler, which typescript-eslint does not support yet |
 | orval + TanStack Query for the web client | openapi-typescript + openapi-fetch, hey-api; hand-written fetch code | Typed functions and React hooks generated from the schema; the popular alternatives use TypeScript's compiler API, which TypeScript 7 no longer provides |
