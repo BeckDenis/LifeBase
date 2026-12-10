@@ -1,12 +1,15 @@
 """Alembic environment: where to take the database URL and the model metadata from."""
 
 from logging.config import fileConfig
+from typing import Any, Literal
 
 from alembic import context
+from alembic.autogenerate.api import AutogenContext
 
 from app.core.config import get_settings
 from app.core.db import create_db_engine
 from app.models import Base
+from app.models.common import UTCDateTime
 
 config = context.config
 
@@ -19,6 +22,17 @@ target_metadata = Base.metadata
 
 # Database URL: passed explicitly (tests do this) or taken from the application settings.
 database_url = config.attributes.get("database_url") or get_settings().database_url
+
+
+def render_item(type_: str, obj: Any, autogen_context: AutogenContext) -> str | Literal[False]:
+    """Write project column types to migrations as plain SQLAlchemy types.
+
+    Migrations must not import application code, which changes over time.
+    UTCDateTime is stored as a timezone-aware DateTime.
+    """
+    if type_ == "type" and isinstance(obj, UTCDateTime):
+        return "sa.DateTime(timezone=True)"
+    return False  # default rendering
 
 
 def run_migrations_offline() -> None:
@@ -43,6 +57,7 @@ def run_migrations_online() -> None:
                 target_metadata=target_metadata,
                 # SQLite cannot alter columns with ALTER; Alembic recreates the table instead.
                 render_as_batch=connection.dialect.name == "sqlite",
+                render_item=render_item,
             )
             with context.begin_transaction():
                 context.run_migrations()

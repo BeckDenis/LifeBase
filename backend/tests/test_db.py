@@ -1,8 +1,5 @@
 """Database connection and Alembic migrations."""
 
-from pathlib import Path
-
-import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
@@ -10,22 +7,7 @@ from sqlalchemy import inspect, text
 
 from app.core.config import REPO_ROOT, Settings
 from app.core.db import create_db_engine
-
-ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
-
-
-@pytest.fixture
-def db_url(tmp_path: Path) -> str:
-    """A temporary database in the test folder: the real data/lifebase.db is untouched."""
-    return f"sqlite:///{(tmp_path / 'test.db').as_posix()}"
-
-
-@pytest.fixture
-def alembic_config(db_url: str) -> Config:
-    config = Config(str(ALEMBIC_INI))
-    config.attributes["database_url"] = db_url
-    config.attributes["configure_logger"] = False
-    return config
+from tests.conftest import ALEMBIC_INI
 
 
 def current_revision(db_url: str) -> str | None:
