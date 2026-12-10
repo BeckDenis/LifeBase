@@ -1,0 +1,87 @@
+# LifeBase on one machine: Caddy (HTTPS, website) -> backend -> SQLite in a volume.
+#
+# Settings come from an env file next to this one (default .env; another one with
+# --env-file). Every backend setting is listed below explicitly, so nothing from the
+# file reaches a container unless it is named here. Run (PowerShell, repository root):
+#   docker compose --env-file .env.docker up --build -d
+# See README.md, "Running with Docker".
+
+x-logging: &logging
+  # Docker keeps at most 3 x 10 MB of logs per container.
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-backend-environment: &backend-environment
+  APP_NAME: ${APP_NAME:-LifeBase}
+  APP_ENV: ${APP_ENV:-production}
+  PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+  SECRET_KEY: ${SECRET_KEY:-}
+  REGISTRATION_MODE: ${REGISTRATION_MODE:-allowlist}
+  GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+  GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+  ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-30}
+  # Inside the container: the database and files live in the data volume.
+  DATABASE_URL: sqlite:////data/lifebase.db
+  STORAGE_DIR: /data/files
+
+services:
+  # Applies database migrations, then exits. The backend starts only after it succeeds,
+  # so migrations never run in several backend instances at once.
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: lifebase-backend
+    command: ["python", "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"]
+    environment: *backend-environment
+    volumes:
+      - data:/data
+    restart: "no"
+    logging: *logging
+
+  backend:
+    image: lifebase-backend
+    environment: *backend-environment
+    volumes:
+      - data:/data
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # Not published: only Caddy reaches it, over the private Compose network.
+    expose:
+      - "8000"
+    logging: *logging
+
+  caddy:
+    build:
+      context: .
+      dockerfile: deploy/caddy/Dockerfile
+      args:
+        VITE_DEFAULT_LOCALE: ${VITE_DEFAULT_LOCALE:-en}
+        VITE_PRIVACY_CONTACT_EMAIL: ${VITE_PRIVACY_CONTACT_EMAIL:-}
+    image: lifebase-web
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+      CADDY_HSTS_MAX_AGE: ${CADDY_HSTS_MAX_AGE:-31536000}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Certificates and Caddy state survive restarts (no repeated certificate requests).
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  # Database and uploaded files: the one volume that backups must cover.
+  data:
+  caddy_data:
+  caddy_config:

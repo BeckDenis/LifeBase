@@ -180,11 +180,29 @@ There is no public sign-up page: an administrator manages access with a script (
 
 To sign in locally, set up a Google OAuth client and fill in `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env` (see `.env.example`), create yourself as admin with your Google email, start the server and the website, open http://localhost:5173 (use `localhost`, not `127.0.0.1`) and press "Sign in with Google". The website's development server forwards `/api` to the backend, so `PUBLIC_URL` is `http://localhost:5173` and the redirect URI registered in the Google client is `http://localhost:5173/api/v1/auth/google/callback`. After the first sign-in the website asks for a name, avatar, language, theme and sections (each step can be skipped); everything can be changed later on the profile page. Signing in from a phone on the same Wi-Fi does not work, because Google returns to `localhost`; that is solved by deployment with a real domain.
 
+### Running with Docker
+
+The same setup as on the server, on your machine: Caddy (HTTPS and the website), the backend and SQLite in a Docker volume. Needs Docker Desktop.
+
+1. Create `.env.docker` in the repository root (excluded from Git) with the values from `.env.example`, and set `APP_ENV=production`, `PUBLIC_URL=https://localhost`, `CADDY_HSTS_MAX_AGE=0`, plus `SECRET_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+2. Add `https://localhost/api/v1/auth/google/callback` to the redirect URIs of the Google client.
+3. Start, create yourself as admin, open https://localhost:
+
+```powershell
+docker compose --env-file .env.docker up --build -d
+docker compose --env-file .env.docker exec backend python scripts/manage_users.py create-admin admin@example.test --name "Admin"
+docker compose --env-file .env.docker logs -f            # logs (Ctrl+C stops watching)
+docker compose --env-file .env.docker down               # stop; the data volume is kept
+```
+
+Caddy issues its own certificate for `localhost`, so the browser warns about it once; continue to the site (or trust Caddy's local root certificate). Migrations run automatically before the backend starts.
+
 ## Repository layout
 
 ```
-backend/    API, models, migrations, tests
+backend/    API, models, migrations, tests, Dockerfile
 web/        web app (PWA)
+deploy/     Caddy configuration and the web image
 android/    Android app (later)
 ios/        iOS app (later)
 seed/       demo data
