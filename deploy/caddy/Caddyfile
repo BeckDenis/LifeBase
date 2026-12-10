@@ -1,0 +1,49 @@
+# Caddy: the only public entry point. It gets and renews HTTPS certificates
+# automatically, forwards /api to the backend and serves the website.
+# Settings come from the environment (see .env.example):
+#   PUBLIC_URL          the site address, for example https://portal.example.test;
+#                       https://localhost locally (Caddy issues its own local certificate)
+#   CADDY_HSTS_MAX_AGE  how long browsers must use HTTPS only, in seconds (0 locally)
+
+{$PUBLIC_URL} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age={$CADDY_HSTS_MAX_AGE:31536000}"
+		# Only our own scripts, styles and pictures; no framing by other sites.
+		# 'unsafe-inline' for styles only: UI components set inline style attributes.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+
+	# The API. Only /api reaches the backend: its /docs and /openapi.json stay private.
+	handle /api/* {
+		# Avatars are limited to 5 MB by the backend; larger bodies stop here.
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	# The website: files from the build, every other path opens the app (browser routing).
+	handle {
+		root * /srv
+		# Built assets have content hashes in their names, so they never change.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		# index.html is checked on every visit, so a release reaches users at once.
+		@app not path /assets/*
+		header @app Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

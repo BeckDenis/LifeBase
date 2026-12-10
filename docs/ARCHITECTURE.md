@@ -2,7 +2,7 @@
 
 This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started).
 
-> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion) and the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections) exist; deployment and the data sections come next.
+> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion), the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections) and the Docker setup exist; the server and the data sections come next.
 
 ## 1. Overview
 
@@ -59,6 +59,9 @@ LifeBase/
 ├── README.md, README.ru.md     Project overview (English, Russian)
 ├── CLAUDE.md                   Project rules: stack, conventions, security, workflow
 ├── .env.example                Template of environment variables (made-up values)
+├── docker-compose.yml          The whole system on one machine: migrations, backend, Caddy
+├── .dockerignore               What never enters an image (secrets, data, local tools)
+├── deploy/caddy/               Caddyfile (HTTPS, security headers, routing) and the web image
 ├── .pre-commit-config.yaml     Git hooks run before commit and before push
 ├── ruff.toml                   Python lint and format settings
 ├── .gitattributes              LF line endings in the repository
@@ -66,6 +69,7 @@ LifeBase/
 │   ├── workflows/ci.yml        CI: lint, backend tests, website checks, secret scan
 │   └── dependabot.yml          Weekly dependency update PRs (pip, npm, actions)
 ├── backend/
+│   ├── Dockerfile              Backend image (also runs migrations and manage_users)
 │   ├── requirements.txt        Runtime dependencies (pinned)
 │   ├── requirements-dev.txt    + test and tooling dependencies
 │   ├── pyproject.toml          pytest, coverage (threshold) and mypy settings
@@ -267,9 +271,29 @@ The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 
 The website's development server (Vite, http://localhost:5173) forwards every `/api` request to the backend (port 8000). The browser sees the website and the API on one origin, exactly as in production behind Caddy, so session cookies, the CSRF `Origin` check and the Google redirect work locally without CORS. Locally `PUBLIC_URL` is therefore the development server's address.
 
-## 8. Deployment 🗓️
+## 8. Deployment 🚧
 
-One VPS running Docker Compose: the backend container, the web app's static files and Caddy as a reverse proxy with automatic HTTPS. Configuration comes from environment variables on the server. There are no microservices, queues or orchestrators: one backend serves thousands of users, and these would add operational cost without benefit. The server is sized for the real small group; if the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows.
+One VPS running Docker Compose (`docker-compose.yml`). The same file runs locally in Docker Desktop, which is the rehearsal for every release; there is no separate staging server.
+
+```mermaid
+flowchart LR
+    User[Browser / app] -->|HTTPS 443| Caddy
+    subgraph Server[One VPS, Docker Compose]
+        Caddy[caddy<br/>HTTPS, headers,<br/>website files] -->|/api/*| Backend[backend<br/>uvicorn, FastAPI]
+        Migrate[migrate<br/>runs once per release] --> Data
+        Backend --> Data[(data volume<br/>SQLite + uploaded files)]
+    end
+```
+
+- ✅ **Images.** `backend/Dockerfile` (Python, the application, migrations and `manage_users.py`, running as an unprivileged user) and `deploy/caddy/Dockerfile` (builds the website with Node.js, then keeps only the static files in a Caddy image). `.dockerignore` keeps `.env` files, `data/`, `private/` and local tools out of every image.
+- ✅ **Caddy** is the only public entry point: it obtains and renews certificates automatically (a local certificate for `https://localhost`), redirects HTTP to HTTPS, forwards only `/api/*` to the backend (so its `/docs` stays private), serves the website with browser routing, and adds security headers: HSTS (`CADDY_HSTS_MAX_AGE`, 0 locally), a strict Content Security Policy (own scripts only), no framing, no MIME sniffing, a limited referrer and permissions. Request bodies over 6 MB stop at Caddy. Built assets are cached for a year (their names change with content), `index.html` is revalidated on every visit, so a release reaches users at once.
+- ✅ **Migrations** run in a one-shot `migrate` container; the backend starts only after it succeeds, so several backend instances never migrate at once.
+- ✅ **Backend** runs one uvicorn process (SQLite has one writer), is not published on the host, and trusts the forwarded headers of Caddy on the private Compose network, so logs see the real client address and scheme. A Docker health check calls `/api/v1/health`; Caddy starts once the backend is healthy.
+- ✅ **Configuration.** One env file next to `docker-compose.yml` (`.env` on the server, `.env.docker` locally, both outside Git). Compose passes each backend setting by name (a test checks the list against `Settings`), so nothing else in the file reaches a container. Website settings (`VITE_*`) are build arguments. Containers default to `APP_ENV=production`, which refuses to start without the security settings.
+- ✅ **Data** lives in the `data` volume (database and uploaded files), the one thing backups must cover. Container logs are capped at 3 x 10 MB each.
+- 🗓️ The server itself (provider, hardening), the release process, backups and monitoring: stage 5, steps 3-8.
+
+If the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows. There are no microservices, queues or orchestrators: one backend serves thousands of users.
 
 ## 9. Key decisions
 
@@ -285,6 +309,7 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | Watchlists owned by a user, shared by invitation; registration mode in configuration | One watchlist for all users; no sign-up at all | Works both for a closed group and for many unrelated users; the real deployment stays closed |
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
+| Caddy as the reverse proxy | nginx + certbot, Traefik | Automatic HTTPS certificates and renewal with no extra tools, a short readable configuration, HTTP/3 |
 | Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
 | Profile changes save at once, like phone settings | One Save button for the whole page | Nothing is lost by leaving the page, and it is how settings work on the phones the portal is mostly used on; only the free-text name has its own Save button |
 | React Router | TanStack Router | The most used React router, mature and simple; used for plain browser routing without server rendering, since all logic lives in the API |

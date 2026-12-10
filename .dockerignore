@@ -1,0 +1,23 @@
+# Files Docker never sends to an image build. Secrets, real data and local tools
+# stay on the machine; images contain only what they need to run.
+**/.env
+**/.env.*
+!**/.env.example
+.git
+.github
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+.coverage
+.coverage.*
+htmlcov
+data
+private
+.claude
+**/node_modules
+web/dist
+web/coverage
+android
+ios

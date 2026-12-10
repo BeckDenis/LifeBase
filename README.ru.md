@@ -180,11 +180,29 @@ npm --prefix web run dev  # во втором терминале
 
 Чтобы войти локально, создайте OAuth-клиент Google и заполните в `.env` значения `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET` (см. `.env.example`), создайте себя администратором со своим адресом Google, запустите сервер и сайт, откройте http://localhost:5173 (именно `localhost`, а не `127.0.0.1`) и нажмите «Войти через Google». Сервер разработки сайта пересылает `/api` бэкенду, поэтому `PUBLIC_URL` равен `http://localhost:5173`, а в клиенте Google зарегистрирован адрес возврата `http://localhost:5173/api/v1/auth/google/callback`. После первого входа сайт попросит имя, аватар, язык, тему и разделы (каждый шаг можно пропустить); всё это потом меняется на странице профиля. Войти с телефона по Wi-Fi не получится: Google возвращает на `localhost`; это решается развёртыванием с настоящим доменом.
 
+### Запуск в Docker
+
+Та же схема, что на сервере, но у вас на компьютере: Caddy (HTTPS и сайт), бэкенд и SQLite в томе Docker. Нужен Docker Desktop.
+
+1. Создайте в корне репозитория `.env.docker` (не попадает в Git) со значениями из `.env.example` и задайте `APP_ENV=production`, `PUBLIC_URL=https://localhost`, `CADDY_HSTS_MAX_AGE=0`, а также `SECRET_KEY`, `GOOGLE_CLIENT_ID` и `GOOGLE_CLIENT_SECRET`.
+2. Добавьте `https://localhost/api/v1/auth/google/callback` в адреса возврата клиента Google.
+3. Запустите, создайте себя администратором, откройте https://localhost:
+
+```powershell
+docker compose --env-file .env.docker up --build -d
+docker compose --env-file .env.docker exec backend python scripts/manage_users.py create-admin admin@example.test --name "Admin"
+docker compose --env-file .env.docker logs -f            # логи (Ctrl+C прекращает просмотр)
+docker compose --env-file .env.docker down               # остановить; том с данными сохраняется
+```
+
+Caddy выпускает собственный сертификат для `localhost`, поэтому браузер один раз предупредит о нём; перейдите на сайт (или добавьте локальный корневой сертификат Caddy в доверенные). Миграции применяются автоматически перед запуском бэкенда.
+
 ## Структура репозитория
 
 ```
-backend/    API, модели, миграции, тесты
+backend/    API, модели, миграции, тесты, Dockerfile
 web/        веб-приложение (PWA)
+deploy/     настройки Caddy и образ сайта
 android/    приложение Android (позже)
 ios/        приложение iOS (позже)
 seed/       демонстрационные данные
