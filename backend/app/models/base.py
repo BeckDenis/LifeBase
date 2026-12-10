@@ -1,10 +1,10 @@
-"""Базовый класс всех моделей SQLAlchemy."""
+"""Base class for all SQLAlchemy models."""
 
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
 
-# Единые имена индексов и ограничений. Нужны Alembic, чтобы изменять таблицы в SQLite
-# и получать одинаковые имена в SQLite и PostgreSQL.
+# Consistent names for indexes and constraints. Alembic needs them to alter tables in SQLite,
+# and they keep constraint names identical in SQLite and PostgreSQL.
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
     "uq": "uq_%(table_name)s_%(column_0_name)s",

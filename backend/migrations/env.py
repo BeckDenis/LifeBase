@@ -1,4 +1,4 @@
-"""Окружение Alembic: откуда брать адрес БД и описание моделей."""
+"""Alembic environment: where to take the database URL and the model metadata from."""
 
 from logging.config import fileConfig
 
@@ -10,19 +10,19 @@ from app.models import Base
 
 config = context.config
 
-# Тесты отключают настройку логов, чтобы не мешать логированию pytest.
+# Tests disable logging configuration so it does not interfere with pytest logging.
 if config.config_file_name is not None and config.attributes.get("configure_logger", True):
     fileConfig(config.config_file_name)
 
-# Описание всех моделей: по нему Alembic автоматически генерирует миграции.
+# Metadata of all models: Alembic compares it with the database to autogenerate migrations.
 target_metadata = Base.metadata
 
-# Адрес БД: из параметра (так делают тесты) или из настроек приложения.
+# Database URL: passed explicitly (tests do this) or taken from the application settings.
 database_url = config.attributes.get("database_url") or get_settings().database_url
 
 
 def run_migrations_offline() -> None:
-    """Генерация SQL-скрипта без подключения к БД (alembic upgrade --sql)."""
+    """Generate an SQL script without connecting to the database (alembic upgrade --sql)."""
     context.configure(
         url=database_url,
         target_metadata=target_metadata,
@@ -34,14 +34,14 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Применение миграций к БД."""
+    """Apply migrations to the database."""
     engine = create_db_engine(database_url)
     try:
         with engine.connect() as connection:
             context.configure(
                 connection=connection,
                 target_metadata=target_metadata,
-                # SQLite не умеет менять столбцы через ALTER, Alembic пересоздаёт таблицу.
+                # SQLite cannot alter columns with ALTER; Alembic recreates the table instead.
                 render_as_batch=connection.dialect.name == "sqlite",
             )
             with context.begin_transaction():

@@ -1,6 +1,6 @@
-"""Точка входа бэкенда LifeBase.
+"""LifeBase backend entry point.
 
-Запуск локально (из корня репозитория):
+Run locally (from the repository root):
     .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --app-dir backend --reload
 """
 

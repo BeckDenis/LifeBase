@@ -1,15 +1,15 @@
-# Зависимости, нужные бэкенду в работе (на сервере и локально).
-# Версии зафиксированы, чтобы у всех окружений был одинаковый набор.
+# Runtime dependencies of the backend (server and local development).
+# Versions are pinned so every environment gets the same set.
 
-# Веб-фреймворк: маршруты API, валидация запросов, автоматическая OpenAPI-схема и /docs.
+# Web framework: API routes, request validation, automatic OpenAPI schema and /docs.
 fastapi==0.166.0
-# ASGI-сервер, который запускает приложение FastAPI и принимает HTTP-запросы.
+# ASGI server that runs the FastAPI application and accepts HTTP requests.
 uvicorn==0.56.0
-# ORM и слой работы с БД: один код для SQLite сейчас и PostgreSQL потом.
+# ORM and database layer: the same code for SQLite now and PostgreSQL later.
 SQLAlchemy==2.1.10
-# Миграции схемы БД: версионированные изменения таблиц без потери данных.
+# Database schema migrations: versioned table changes without data loss.
 alembic==1.20.1
-# Описание и проверка данных (схемы запросов и ответов API).
+# Data description and validation (API request and response schemas).
 pydantic==2.14.4
-# Чтение настроек из переменных окружения и файла .env в типизированный объект.
+# Reads settings from environment variables and the .env file into a typed object.
 pydantic-settings==2.16.4

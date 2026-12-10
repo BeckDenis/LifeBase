@@ -1,153 +1,172 @@
 # LifeBase
 
-Портал для небольшой группы пользователей: общий киносписок и личный учёт тренировок с графиками и статистикой. Один бэкенд с версионируемым API обслуживает веб-приложение (PWA), а в дальнейшем нативные приложения Android и iOS и ассистента, который управляет данными обычными фразами.
+A portal for a small group of users: a shared watchlist and personal workout tracking with charts and statistics. One backend with a versioned API serves a web app (PWA) and, later, native Android and iOS apps and an assistant that manages data with plain-language commands.
 
-## Особенности проекта
-- **Единый API для всех клиентов.** Веб, Android, iOS, Telegram-бот и ассистент работают через одни и те же эндпоинты. Вся бизнес-логика находится на бэкенде, клиенты только отображают данные.
-- **Изоляция личных данных.** Каждый запрос к личным данным фильтруется по пользователю, изоляция проверяется автотестами.
-- **Репозиторий без секретов и реальных данных.** Конфигурация приходит из окружения, а демонстрационные данные лежат в `seed/`.
-- **Настраиваемость вместо хардкода.** Имена, адреса, домены и списки доступа задаются конфигурацией и профилями пользователей.
-- **Простая эксплуатация.** Один VPS, Docker Compose, SQLite с возможностью перехода на PostgreSQL, регулярные бэкапы.
-- **Ассистент на естественном языке.** Команды вроде «отметь последние 5 дней как болезнь» выполняются через тот же API, с подтверждением массовых действий и журналом.
+## Key traits
+- **One API for all clients.** Web, Android, iOS, the Telegram bot and the assistant use the same endpoints. All business logic lives in the backend; clients only display data.
+- **Personal data isolation.** Every query for personal data is filtered by user; isolation is covered by automated tests.
+- **No secrets or real data in the repository.** Configuration comes from the environment; demo data lives in `seed/`.
+- **Configuration over hardcoding.** Names, addresses, domains and access lists come from configuration and user profiles.
+- **Two languages.** The interface is in English and Russian from day one (see "Language and internationalization").
+- **Simple operations.** One VPS, Docker Compose, SQLite with a path to PostgreSQL, regular backups.
+- **Natural-language assistant.** Commands like "mark the last 5 days as sick" go through the same API, with confirmation of bulk actions and a log.
 
-## Разделы
-- **Киносписок:** фильмы, сериалы, мультфильмы, аниме. Статус записи общий, оценки у каждого пользователя свои, есть жанры и поиск через TMDB.
-- **Тренировки:** программа тренировок, реальные подходы (повторы, вес) с возможностью правки задним числом, вес тела, причины пропусков, календарь, графики и статистика, автоматический сдвиг плана после перерыва. Данные личные.
-- **Дальше:** заметки и другие разделы.
+## Sections
+- **Watchlist:** movies, series, cartoons, anime. Entry status is shared, ratings are per user, with genres and TMDB search.
+- **Workouts:** training program, actual sets (reps, weight) editable after the fact, body weight, reasons for missed workouts, calendar, charts and statistics, automatic plan shift after a break. Personal data.
+- **Later:** notes and other sections.
 
-## Технологический стек
-- **Бэкенд:** Python 3.14 (минимум 3.12), FastAPI, SQLAlchemy 2, Alembic (миграции), Pydantic, pydantic-settings. Виртуальное окружение `.venv` в корне репозитория. Зависимости с зафиксированными версиями: `backend/requirements.txt` (для работы), `backend/requirements-dev.txt` (плюс тесты).
-- **База данных:** SQLite на старте, код совместим с переходом на PostgreSQL.
-- **Веб:** React + TypeScript + Vite, PWA (устанавливается на экран «Домой» на Android и iOS), mobile-first.
-- **Графики:** Recharts или Chart.js.
-- **Данные о фильмах:** TMDB API с кэшированием в собственной БД.
-- **Тесты:** pytest для бэкенда, Vitest для веба.
-- **Развёртывание:** Docker Compose на одном VPS, Caddy для HTTPS. Локальная разработка на Windows (Docker Desktop + WSL2).
-- **Мобильные клиенты:** Android, затем iOS (облачная сборка). Технология выбирается до начала Android-этапа с учётом общего кода для обеих платформ (Kotlin/Compose Multiplatform или Flutter).
+## Language and internationalization
+**Project language**
+- Everything in the repository is in English: code, comments, docstrings, configs, commit messages, PRs, documentation, this file.
+- The README exists in two separate files: `README.md` (English, shown by GitHub) and `README.ru.md` (Russian), with a language switcher at the top. Any README change updates both files.
+- Conversation with the author is in Russian (personal instructions), the project itself is in English.
+- The `english-only` pre-commit hook rejects Cyrillic everywhere except `README.ru.md`, `seed/` and Russian UI translation files (`web/**/locales/ru/`).
 
-## Архитектурные принципы
-- API версионируется с первого дня (`/api/v1/...`), OpenAPI-схема всегда актуальна, по ней генерируются клиенты.
-- Изменения API обратно совместимы, пока существуют установленные приложения.
-- Авторизация поддерживает веб и мобильные клиенты: httpOnly cookie для веба, короткоживущий access-токен и refresh-токен для мобильных.
-- Даты в формате ISO 8601 с часовым поясом, единицы хранятся в одной системе (кг, метры, секунды).
-- Во всех личных таблицах есть `user_id`.
+**Bilingual portal (en, ru)**
+- The API is language-neutral: it returns data, enum codes (`want`, `done`, `movie`, ...) and machine-readable error codes (e.g. `title_not_found`), never UI phrases. Clients translate codes into the user's language, so web, mobile and the bot share the same keys.
+- UI strings live in translation files (one per language), never in components. A test checks that all languages have the same keys.
+- The user's language is stored in the profile (`users.locale`: `en` / `ru`). Before login the client uses the browser language, falling back to the configured default.
+- Dates and numbers are formatted on the client according to the user's locale.
+- User-visible reference data (genres) stores names in both languages. User-generated content (notes, exercise names, program) is not translated.
+- External data (TMDB) is requested in the user's language; how localized TMDB data is cached is decided in the watchlist stage.
+- The assistant understands both languages and replies in the user's language.
 
-## Структура репозитория
-Один репозиторий для всех клиентов.
+## Tech stack
+- **Backend:** Python 3.14 (minimum 3.12), FastAPI, SQLAlchemy 2, Alembic (migrations), Pydantic, pydantic-settings. Virtual environment `.venv` in the repository root. Pinned dependencies: `backend/requirements.txt` (runtime), `backend/requirements-dev.txt` (plus tests and tooling).
+- **Database:** SQLite to start, code kept compatible with PostgreSQL.
+- **Web:** React + TypeScript + Vite, PWA (installable to the home screen on Android and iOS), mobile-first, i18n library for translations.
+- **Charts:** Recharts or Chart.js.
+- **Movie data:** TMDB API, cached in our own database.
+- **Tests:** pytest for the backend, Vitest for the web.
+- **Code quality:** pre-commit with gitleaks, ruff and file hygiene hooks.
+- **Deployment:** Docker Compose on one VPS, Caddy for HTTPS. Local development on Windows (Docker Desktop + WSL2).
+- **Mobile clients:** Android, then iOS (cloud builds). The technology is chosen before the Android stage, favouring shared code for both platforms (Kotlin/Compose Multiplatform or Flutter).
+
+## Architecture principles
+- The API is versioned from day one (`/api/v1/...`); the OpenAPI schema is always current and clients are generated from it.
+- API changes stay backward compatible while installed apps exist.
+- Authentication supports web and mobile: httpOnly cookie for the web, short-lived access token and refresh token for mobile.
+- Dates in ISO 8601 with time zone; units in one system (kg, meters, seconds).
+- Every personal table has `user_id`.
+
+## Repository layout
+One repository for all clients.
 ```
 LifeBase/
-  README.md
+  README.md          # English
+  README.ru.md       # Russian
   CLAUDE.md
   .env.example
   docker-compose.yml
   backend/
     app/
       main.py
-      core/        # настройки, безопасность, зависимости
-      models/      # SQLAlchemy-модели
-      schemas/     # Pydantic-схемы
+      core/        # settings, database, security, dependencies
+      models/      # SQLAlchemy models
+      schemas/     # Pydantic schemas
       routers/     # auth, titles, sessions, program, assistant
-      services/    # бизнес-логика (внешние API, массовые операции)
+      services/    # business logic (external APIs, bulk operations)
     migrations/
     tests/
-  web/             # сайт (PWA): pages, components, api
-  android/         # позже
-  ios/             # позже
-  seed/            # демонстрационные данные
-  docs/            # архитектура, решения, схемы
-  scripts/         # создание пользователей, бэкап, восстановление, импорт
-  private/         # реальные данные для импорта, исключена из Git
+  web/             # website (PWA): pages, components, api, locales
+  android/         # later
+  ios/             # later
+  seed/            # demo data
+  docs/            # architecture, decisions, diagrams
+  scripts/         # user creation, backup, restore, import, dev helpers
+  private/         # real data for import, excluded from Git
 ```
 
-## Модель данных
-Даты ISO 8601, вес в кг, время в секундах. Имена людей не зашиты в код, интерфейс использует `users.display_name`.
+## Data model
+ISO 8601 dates, weight in kg, time in seconds. People's names are not in the code; the UI uses `users.display_name`.
 
-**Общее**
-- `users`: id, username, password_hash, display_name, telegram_id (nullable), role (user / assistant), created_at
+**Common**
+- `users`: id, username, password_hash, display_name, locale (en / ru), telegram_id (nullable), role (user / assistant), created_at
 
-**Киносписок** (общий для пользователей портала, оценки раздельные)
-- `titles`: id, title, kind (фильм / сериал / мультфильм / мультсериал / аниме), year, status (want / now / pause / done), tmdb_id, poster_url, created_at
-- `genres`: id, name, color
+**Watchlist** (shared by portal users, ratings are separate)
+- `titles`: id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_url, created_at
+- `genres`: id, name_en, name_ru, color
 - `title_genres`: title_id, genre_id
 - `title_ratings`: title_id, user_id, rating (1-10)
 
-**Тренировки** (личные)
-Программа хранится в базе, а не в коде. В `seed/` лежит примерная программа.
+**Workouts** (personal)
+The program is stored in the database, not in code. `seed/` contains a sample program.
 - `program_templates`: id, user_id, name, weeks, days_of_week
 - `template_workouts`: id, template_id, order_no, day_type, variant_name, warmup
 - `template_exercises`: id, template_workout_id, order_no, name, tip, load_by_phase
 - `workout_sessions`: id, user_id, date, template_workout_id, status (done / partial / skipped_lazy / skipped_sick / skipped_busy / rest), note, finished
 - `set_logs`: id, session_id, exercise_name, set_no, reps, weight_kg, duration_sec, done
 - `body_weights`: id, user_id, date, weight_kg
-- `plan_pointer`: user_id, текущая позиция в программе. Сдвиг плана после перерыва считается на бэкенде: до 7 дней без сдвига, 8-14 дней назад на 3 тренировки, 15-28 на 6, больше на 12. Тренировка засчитывается при выполнении не менее 70% подходов.
+- `plan_pointer`: user_id, current position in the program. The plan shift after a break is computed in the backend: up to 7 days no shift, 8-14 days back by 3 workouts, 15-28 by 6, longer by 12. A workout counts as done when at least 70% of sets are completed.
 
 ## API
-Все пути под `/api/v1`.
-- Авторизация: `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`
-- Киносписок: `GET/POST /titles`, `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
-- Тренировки: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
-- Массовые операции: `POST /sessions/bulk-status` (отметка периода одним запросом)
-- Статистика: `GET /stats/workouts?from=&to=`
+All paths are under `/api/v1`.
+- Auth: `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`
+- Watchlist: `GET/POST /titles`, `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
+- Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
+- Bulk operations: `POST /sessions/bulk-status` (mark a period in one request)
+- Statistics: `GET /stats/workouts?from=&to=`
 
-## Ассистент
-Ассистент выполняет действия через тот же API от имени отдельной учётной записи (`role = assistant`), без прямого доступа к базе.
-- Токен ассистента имеет ограниченные права. Действия выполняются от имени вызвавшего пользователя, чужие личные данные недоступны.
-- Массовые и необратимые действия требуют подтверждения, все операции записываются в журнал.
-- Способы подключения: Telegram-бот (webhook в FastAPI, список разрешённых пользователей из настроек, вызов Claude API), MCP-сервер портала как коннектор Claude, Claude Code для массовых правок.
+## Assistant
+The assistant acts through the same API under a separate account (`role = assistant`), with no direct database access.
+- The assistant token has limited permissions. Actions run on behalf of the calling user; other users' personal data is inaccessible.
+- Bulk and irreversible actions require confirmation; all operations are logged.
+- Connection options: Telegram bot (webhook in FastAPI, allow-list of users from settings, Claude API calls), the portal's MCP server as a Claude connector, Claude Code for bulk edits.
 
-## Безопасность и приватность
+## Security and privacy
 
-**Аутентификация и доступ**
-- Пароли хранятся только в виде хэша (argon2 или bcrypt).
-- Cookie имеют флаги httpOnly, Secure, SameSite. Трафик защищён HTTPS.
-- Публичной регистрации нет: пользователей создаёт скрипт, пароль задаётся при создании.
-- Количество попыток входа ограничено.
-- Личные данные изолированы по `user_id`, автотесты проверяют недоступность чужих данных.
+**Authentication and access**
+- Passwords are stored only as hashes (argon2 or bcrypt).
+- Cookies have httpOnly, Secure and SameSite flags. Traffic is protected by HTTPS.
+- No public sign-up: users are created by a script, the password is set at creation.
+- Login attempts are rate-limited.
+- Personal data is isolated by `user_id`; automated tests verify that other users' data is inaccessible.
 
-**Секреты и конфигурация**
-- Секреты (ключи API, токены, пароли) не хранятся в репозитории. Они передаются через переменные окружения. `.env` исключён из Git, `.env.example` описывает нужные параметры (с выдуманными значениями; тест проверяет, что он совпадает с полями `Settings`), в CI используются GitHub Actions secrets.
-- Секреты используются только на бэкенде. Веб-, Android- и iOS-клиенты ключей не содержат, ключи подписи мобильных приложений хранятся вне репозитория.
-- Имена пользователей, адреса, домены, идентификаторы Telegram и списки доступа задаются конфигурацией или профилем пользователя, а не кодом.
-- Безопасность не зависит от закрытости кода: нет паролей по умолчанию, параметры сервера берутся из конфигурации.
-- Утечки предотвращают автоматические проверки: pre-commit проверка секретов (gitleaks, хук блокирует коммит), GitHub secret scanning и push protection. Секрет, попавший в коммит, считается скомпрометированным и перевыпускается, удаление из истории недостаточно.
+**Secrets and configuration**
+- Secrets (API keys, tokens, passwords) are never stored in the repository. They come from environment variables. `.env` is excluded from Git; `.env.example` lists the required variables with made-up values (a test checks it matches the `Settings` fields); CI uses GitHub Actions secrets.
+- Secrets are used only by the backend. Web, Android and iOS clients contain no keys; mobile signing keys are stored outside the repository.
+- User names, addresses, domains, Telegram IDs and access lists come from configuration or user profiles, not code.
+- Security does not rely on closed source: no default passwords, server parameters come from configuration.
+- Leaks are prevented by automated checks: the gitleaks pre-commit hook (blocks the commit), GitHub secret scanning and push protection. A secret that reached a commit is considered compromised and must be rotated; removing it from history is not enough.
 
-**Данные**
-- Реальные данные хранятся только в базе на сервере. В репозитории нет баз, дампов, бэкапов, логов и экспортов реальных данных.
-- Примеры, тесты, документация и скриншоты используют выдуманные демонстрационные данные из `seed/`. Реальные данные для импорта лежат в `private/`, исключённой из Git.
-- Бэкапы шифруются, хранятся вне сервера и вне репозитория, восстановление проверяется.
-- Перед публикацией история репозитория проверяется на секреты и личные данные.
+**Data**
+- Real data lives only in the database on the server. The repository has no databases, dumps, backups, logs or exports of real data.
+- Examples, tests, documentation and screenshots use made-up demo data from `seed/`. Real data for import lives in `private/`, excluded from Git.
+- Backups are encrypted, stored off the server and outside the repository; restore is tested.
+- Before publishing, the repository history is checked for secrets and personal data.
 
-## Git и GitHub: ветки, Pull Request, мерж
-- `main` меняется только через Pull Request, напрямую в `main` не коммитим и не пушим.
-- Каждая задача или шаг делается в отдельной ветке: `feat/...` (новое), `fix/...` (исправление), `chore/...` (инфраструктура, настройки), `docs/...` (документация).
-- Ветку, коммиты, push ветки и PR (`gh pr create`) делает Claude: после проверки, что тесты проходят и в изменениях нет секретов и личных данных.
-- **Мерж в `main` выполняет Claude, а не пользователь вручную, но только после явного «да» пользователя на вопрос о мерже конкретного PR.** Разрешение действует для одного PR и не переносится на следующие. Перед вопросом Claude проверяет, что CI зелёный (когда CI настроен), и коротко пишет, что входит в PR.
-- Способ мержа: `gh pr merge <номер> --squash --delete-branch`. Весь PR превращается в один коммит в `main`, ветка на GitHub удаляется. После мержа: `git switch main` и `git pull`.
+## Git and GitHub: branches, pull requests, merging
+- `main` changes only through pull requests; never commit or push to `main` directly.
+- Each task or step gets its own branch: `feat/...` (new functionality), `fix/...` (bug fix), `chore/...` (infrastructure, settings), `docs/...` (documentation).
+- Claude creates the branch, commits, pushes the branch and opens the PR (`gh pr create`) after checking that tests pass and the changes contain no secrets or personal data.
+- **Claude performs the merge into `main`, not the author manually, but only after the author explicitly answers "yes" to the question about merging that specific PR.** Permission covers one PR and does not carry over to the next. Before asking, Claude checks that CI is green (once CI exists) and briefly states what the PR contains.
+- Merge method: `gh pr merge <number> --squash --delete-branch`. The whole PR becomes one commit in `main`, the branch is deleted on GitHub. After merging: `git switch main` and `git pull`.
 
-## Разработка
-- Команды (PowerShell, из корня репозитория): тесты `.\.venv\Scripts\python.exe -m pytest backend`, сервер `.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload`. Настройки бэкенда описаны в `backend/app/core/config.py`, тесты получают настройки без `.env` (фикстура в `backend/tests/conftest.py`).
-- Git-хуки (`.pre-commit-config.yaml`): перед коммитом gitleaks (секреты), ruff (линтер и формат, настройки в `ruff.toml`) и проверки гигиены файлов; перед push тесты бэкенда (`scripts/run_backend_tests.py`). После клонирования один раз: `.\.venv\Scripts\python.exe -m pre_commit install`. Все проверки вручную: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`. Если хук исправил файлы сам, их нужно снова добавить (`git add`) и повторить коммит. Хуки не обходятся через `--no-verify`.
-- Переносы строк в репозитории только LF (`.gitattributes`), кроме `*.ps1`, `*.bat`, `*.cmd`.
-- БД: адрес задаёт `DATABASE_URL` (по умолчанию `sqlite:///data/lifebase.db`, относительный путь считается от корня репозитория, папка `data/` исключена из Git). Подключение в `backend/app/core/db.py`, всё специфичное для SQLite собрано там. Модели наследуют `Base` из `backend/app/models/base.py` и импортируются в `backend/app/models/__init__.py`.
-- Миграции (из корня): применить `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head`, создать по изменениям моделей `... revision --autogenerate -m "описание"`. Тест `test_models_match_migrations` падает, если модель изменена без миграции. `backend/alembic.ini` только ASCII (Alembic на Windows читает его в cp1251).
-- Работа идёт небольшими шагами: одна функция за раз, после каждого шага код запускается, тесты проходят, изменения закоммичены.
-- Каждый эндпоинт и каждая бизнес-логика покрыты автотестами, перед завершением задачи тесты запускаются.
-- Перед каждым коммитом изменения проверяются на секреты и личные данные.
-- Зависимости добавляются только при необходимости, архитектура остаётся простой: без микросервисов, очередей и оркестраторов.
-- Необратимые действия (удаление данных, миграции с потерей данных, изменения на сервере, расходы) согласуются заранее. То же относится к любой задаче, которая требует нарушить принципы безопасности и приватности выше.
-- При изменении стека, структуры или договорённостей этот файл обновляется.
-- Задача считается выполненной, когда код запускается, тесты проходят, права доступа проверены, в изменениях нет секретов и личных данных, а изменения закоммичены.
+## Development
+- Commands (PowerShell, from the repository root): tests `.\.venv\Scripts\python.exe -m pytest backend`, server `.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload`. Backend settings are defined in `backend/app/core/config.py`; tests get settings without `.env` (fixture in `backend/tests/conftest.py`).
+- Git hooks (`.pre-commit-config.yaml`): before commit gitleaks (secrets), ruff (lint and format, settings in `ruff.toml`), `english-only` and file hygiene checks; before push the backend tests (`scripts/run_backend_tests.py`). Once after cloning: `.\.venv\Scripts\python.exe -m pre_commit install`. All checks manually: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`. If a hook fixed files itself, stage them again (`git add`) and repeat the commit. Hooks are never bypassed with `--no-verify`.
+- Line endings in the repository are LF only (`.gitattributes`), except `*.ps1`, `*.bat`, `*.cmd`.
+- Database: the URL comes from `DATABASE_URL` (default `sqlite:///data/lifebase.db`; a relative path is resolved from the repository root; `data/` is excluded from Git). The connection lives in `backend/app/core/db.py`, all SQLite specifics are kept there. Models inherit `Base` from `backend/app/models/base.py` and are imported in `backend/app/models/__init__.py`.
+- Migrations (from the root): apply `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head`, create from model changes `... revision --autogenerate -m "description"`. The `test_models_match_migrations` test fails if a model changed without a migration. `backend/alembic.ini` must be ASCII only (Alembic on Windows reads it as cp1251).
+- Work in small steps: one feature at a time; after each step the code runs, tests pass, changes are committed.
+- Every endpoint and every piece of business logic is covered by tests; tests are run before finishing a task.
+- Before every commit, changes are checked for secrets and personal data.
+- Dependencies are added only when needed; the architecture stays simple: no microservices, queues or orchestrators.
+- Irreversible actions (deleting data, migrations that lose data, server changes, spending money) are agreed in advance. The same applies to any task that would break the security and privacy principles above.
+- When the stack, structure or agreements change, this file is updated.
+- A task is done when the code runs, tests pass, access rights are verified, the changes contain no secrets or personal data, and the changes are committed.
 
-## Дорожная карта
-1. Окружение разработки: Git, Python, Node, Docker, репозиторий.
-2. Скелет бэкенда: FastAPI, БД, миграции, тесты, проверка секретов.
-3. Авторизация и пользователи.
-4. Киносписок: бэкенд, веб, импорт данных, TMDB.
-5. Тренировки: программа, ввод и правка подходов, массовые отметки, вес тела, графики и статистика.
-6. PWA: установка на телефон, проверка на Android и iOS.
-7. VPS и домен, деплой, HTTPS, бэкапы.
-8. Ассистент: Telegram-бот и MCP-коннектор.
-9. Нативное приложение Android.
-10. Нативное приложение iOS.
-11. Новые разделы.
-12. Публикация: README со скриншотами, демо-версия, схема архитектуры.
+## Roadmap
+1. Development environment: Git, Python, Node, Docker, repository.
+2. Backend skeleton: FastAPI, database, migrations, tests, secret scanning, CI.
+3. Authentication and users.
+4. Watchlist: backend, web, data import, TMDB.
+5. Workouts: program, entering and editing sets, bulk marks, body weight, charts and statistics.
+6. PWA: install on a phone, check on Android and iOS.
+7. VPS and domain, deployment, HTTPS, backups.
+8. Assistant: Telegram bot and MCP connector.
+9. Native Android app.
+10. Native iOS app.
+11. New sections.
+12. Publication: README with screenshots, demo version, architecture diagram.

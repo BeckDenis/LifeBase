@@ -1,7 +1,7 @@
-"""Общие фикстуры тестов.
+"""Shared test fixtures.
 
-Тесты не должны зависеть от локального файла .env разработчика,
-поэтому приложение получает настройки, прочитанные без .env.
+Tests must not depend on a developer's local .env file,
+so the application gets settings that are read without .env.
 """
 
 from collections.abc import Callable
