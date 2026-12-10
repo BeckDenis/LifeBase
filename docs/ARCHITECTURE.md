@@ -2,7 +2,7 @@
 
 This document is a map of the project: what each part is responsible for and why it is built this way. Day-to-day rules and conventions live in [CLAUDE.md](../CLAUDE.md); setup instructions are in the [README](../README.md#getting-started).
 
-> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion), the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections) the Docker setup and the production server (releases, backups, monitoring) exist; the data sections come next.
+> **Status legend.** ✅ implemented · 🚧 partly implemented · 🗓️ designed, not implemented yet. The backend, the delivery pipeline, authentication (Google sign-in, sessions, profile, avatars, account deletion), the website's foundation (welcome screen, onboarding, profile, navigation built from the enabled sections), the Docker setup and the production server (releases, backups, monitoring) exist; the data sections come next.
 
 ## 1. Overview
 
@@ -247,7 +247,7 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 - Secrets exist only in the server environment and in GitHub Actions secrets; clients contain none. A leaked secret is rotated, not just deleted from history.
 - Real data lives only in the server database and in `private/` for import; examples, tests and screenshots use made-up data from `seed/`.
 - 🗓️ The assistant uses a separate account with limited permissions, asks for confirmation before bulk or irreversible actions, and logs every operation.
-- 🗓️ Backups are encrypted, stored off the server, and restores are tested.
+- Backups are encrypted, stored off the server, and restores are tested (see [Deployment](#8-deployment-)). ✅
 
 The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 
