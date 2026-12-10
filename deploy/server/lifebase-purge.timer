@@ -1,0 +1,11 @@
+# Runs lifebase-purge.service once a day; a run missed while the server was off runs at boot.
+[Unit]
+Description=LifeBase: daily purge of deleted accounts
+
+[Timer]
+OnCalendar=*-*-* 21:00:00 UTC
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

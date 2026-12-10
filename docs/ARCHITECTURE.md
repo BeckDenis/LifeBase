@@ -68,6 +68,7 @@ LifeBase/
 ├── .gitattributes              LF line endings in the repository
 ├── .github/
 │   ├── workflows/ci.yml        CI: lint, backend tests, website checks, secret scan
+│   ├── workflows/release.yml   On main: build the images and push them to ghcr.io
 │   └── dependabot.yml          Weekly dependency update PRs (pip, npm, actions)
 ├── backend/
 │   ├── Dockerfile              Backend image (also runs migrations and manage_users)
@@ -112,7 +113,7 @@ LifeBase/
 │       ├── sections.ts         Registry of sections; navigation and home cards are built from it
 │       ├── router.tsx          Addresses of pages (React Router)
 │       ├── api/  i18n/  locales/  Generated API client, translations
-├── scripts/                    Entry points: manage_users.py (users, allow-list, purge of deleted accounts), export_openapi.py (API schema), run_in_venv.py and run_in_web.py (hooks)
+├── scripts/                    Entry points: deploy.py (release to the server), manage_users.py (users, allow-list, purge of deleted accounts), export_openapi.py (API schema), run_in_venv.py and run_in_web.py (hooks)
 ├── seed/                       Made-up demo data only
 ├── docs/                       This document, design notes and api/openapi.json (the API contract)
 ├── android/, ios/              🗓️ Native clients
@@ -293,7 +294,8 @@ flowchart LR
 - ✅ **Configuration.** One env file next to `docker-compose.yml` (`.env` on the server, `.env.docker` locally, both outside Git). Compose passes each backend setting by name (a test checks the list against `Settings`), so nothing else in the file reaches a container. Website settings (`VITE_*`) are build arguments. Containers default to `APP_ENV=production`, which refuses to start without the security settings.
 - ✅ **Data** lives in the `data` volume (database and uploaded files), the one thing backups must cover. Container logs are capped at 3 x 10 MB each.
 - ✅ **Server.** A VPS in Europe (2 vCPU, 4 GB) with Ubuntu LTS; the domain's DNS points to it directly (no proxy in front, Caddy holds the certificates). Hardening: SSH by key only (no passwords, no root), a firewall that admits only SSH (rate limited), HTTP and HTTPS, daily automatic security updates with a nightly reboot when a kernel needs it. Docker publishes ports past the firewall, so only Caddy publishes any. Every step and the config files: [docs/SERVER.md](SERVER.md), `deploy/server/`.
-- 🗓️ The release process, backups and monitoring: stage 5, steps 5-8.
+- ✅ **Releases.** GitHub Actions builds both images on every change to `main` and pushes them to GitHub Container Registry, tagged with the commit; the server never builds. `scripts/deploy.py` (run by hand from the administrator's machine, so the server key never goes to GitHub) copies the Compose file, records the release tag on the server and restarts the containers; deploying an older tag is the rollback. A systemd timer runs the daily purge of deleted accounts. Details: [docs/SERVER.md](SERVER.md).
+- 🗓️ Backups and monitoring: stage 5, steps 7-8.
 
 If the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows. There are no microservices, queues or orchestrators: one backend serves thousands of users.
 

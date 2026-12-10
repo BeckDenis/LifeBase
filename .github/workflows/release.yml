@@ -1,0 +1,85 @@
+# Release images: on every change to main, build the backend and web images and push
+# them to GitHub Container Registry (ghcr.io). The server only downloads them
+# (scripts/deploy.py); it never builds. Each image gets two tags: the commit
+# (sha-<12 characters>, used by deployments and rollbacks) and latest.
+# Third-party actions are pinned to full commit SHAs (the comment shows the version).
+name: Release images
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Least privilege: read the code, write packages (images) of this repository.
+permissions:
+  contents: read
+  packages: write
+
+# Releases run one after another, never in parallel.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  images:
+    name: Build and push images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Image names and tags
+        id: names
+        run: |
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          echo "backend=ghcr.io/${owner}/lifebase-backend" >> "$GITHUB_OUTPUT"
+          echo "web=ghcr.io/${owner}/lifebase-web" >> "$GITHUB_OUTPUT"
+          echo "tag=sha-${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Backend image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.names.outputs.backend }}:${{ steps.names.outputs.tag }}
+            ${{ steps.names.outputs.backend }}:latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      # Website build settings are repository variables (Settings -> Secrets and
+      # variables -> Actions -> Variables): they are compiled into the public website,
+      # so they are not secrets.
+      - name: Web image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/caddy/Dockerfile
+          push: true
+          build-args: |
+            VITE_DEFAULT_LOCALE=${{ vars.VITE_DEFAULT_LOCALE || 'en' }}
+            VITE_PRIVACY_CONTACT_EMAIL=${{ vars.VITE_PRIVACY_CONTACT_EMAIL }}
+          tags: |
+            ${{ steps.names.outputs.web }}:${{ steps.names.outputs.tag }}
+            ${{ steps.names.outputs.web }}:latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+      - name: Summary
+        run: |
+          echo "Images tagged ${{ steps.names.outputs.tag }}:" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ${{ steps.names.outputs.backend }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ${{ steps.names.outputs.web }}" >> "$GITHUB_STEP_SUMMARY"

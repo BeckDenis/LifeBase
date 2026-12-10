@@ -2,9 +2,11 @@
 #
 # Settings come from an env file next to this one (default .env; another one with
 # --env-file). Every backend setting is listed below explicitly, so nothing from the
-# file reaches a container unless it is named here. Run (PowerShell, repository root):
+# file reaches a container unless it is named here.
+# Locally the images are built from the sources (PowerShell, repository root):
 #   docker compose --env-file .env.docker up --build -d
-# See README.md, "Running with Docker".
+# On the server they are downloaded from ghcr.io (LIFEBASE_*_IMAGE and LIFEBASE_TAG),
+# never built; scripts/deploy.py does that. See README.md and docs/SERVER.md.
 
 x-logging: &logging
   # Docker keeps at most 3 x 10 MB of logs per container.
@@ -33,7 +35,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
-    image: lifebase-backend
+    image: ${LIFEBASE_BACKEND_IMAGE:-lifebase-backend}:${LIFEBASE_TAG:-latest}
     command: ["python", "-m", "alembic", "-c", "backend/alembic.ini", "upgrade", "head"]
     environment: *backend-environment
     volumes:
@@ -42,7 +44,7 @@ services:
     logging: *logging
 
   backend:
-    image: lifebase-backend
+    image: ${LIFEBASE_BACKEND_IMAGE:-lifebase-backend}:${LIFEBASE_TAG:-latest}
     environment: *backend-environment
     volumes:
       - data:/data
@@ -62,7 +64,7 @@ services:
       args:
         VITE_DEFAULT_LOCALE: ${VITE_DEFAULT_LOCALE:-en}
         VITE_PRIVACY_CONTACT_EMAIL: ${VITE_PRIVACY_CONTACT_EMAIL:-}
-    image: lifebase-web
+    image: ${LIFEBASE_WEB_IMAGE:-lifebase-web}:${LIFEBASE_TAG:-latest}
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL}
       CADDY_HSTS_MAX_AGE: ${CADDY_HSTS_MAX_AGE:-31536000}
