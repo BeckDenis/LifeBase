@@ -52,6 +52,12 @@ class ErrorCode(StrEnum):
     # The email typed to confirm the deletion is not the account's email.
     EMAIL_MISMATCH = "email_mismatch"
 
+    # Uploads.
+    # The file is larger than the limit for this kind of upload.
+    FILE_TOO_LARGE = "file_too_large"
+    # Not a picture in a supported format (JPEG, PNG, WebP), or a damaged one.
+    UNSUPPORTED_IMAGE = "unsupported_image"
+
 
 class ErrorDetail(BaseModel):
     """One problem in the request, for example a missing or invalid field."""

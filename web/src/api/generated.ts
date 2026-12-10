@@ -22,6 +22,10 @@ import type {
 
 import { http } from './http'
 import type { ErrorType } from './http'
+export interface BodyUploadAvatar {
+  file: Blob | File
+}
+
 /**
  * Codes of the default avatar pictures. Clients ship a picture for each code.
  *
@@ -82,6 +86,8 @@ export const ErrorCode = {
   csrf_failed: 'csrf_failed',
   account_pending_deletion: 'account_pending_deletion',
   email_mismatch: 'email_mismatch',
+  file_too_large: 'file_too_large',
+  unsupported_image: 'unsupported_image',
 } as const
 
 /**
@@ -198,6 +204,8 @@ export interface UserResponse {
   /** When the account will be deleted; null if no deletion is requested. */
   deletion_scheduled_at: string | null
   updated_at: string
+  /** Address of the uploaded avatar picture, relative to the site; null if none. An uploaded picture and a default one are never set together. */
+  readonly avatar_url: string | null
 }
 
 export type FinishGoogleSignInParams = {
@@ -966,6 +974,165 @@ export const useSignOut = <
   return useMutation(getSignOutMutationOptions(options), queryClient)
 }
 
+export const getGetAvatarUrl = (token: string) => {
+  return `/api/v1/avatars/${token}`
+}
+
+/**
+ * An uploaded avatar. The address changes with every upload, so it is cached for good.
+ * @summary Get Avatar
+ */
+export const getAvatar = async (
+  token: string,
+  options?: Parameters<typeof http>[1],
+): Promise<Blob> => {
+  return http<Blob>(getGetAvatarUrl(token), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetAvatarQueryKey = (token: string) => {
+  return [`/api/v1/avatars/${token}`] as const
+}
+
+export const getGetAvatarQueryOptions = <
+  TData = Awaited<ReturnType<typeof getAvatar>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getAvatar>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetAvatarQueryKey(token)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getAvatar>>> = ({
+    signal,
+  }) => getAvatar(token, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: token !== null && token !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getAvatar>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetAvatarQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getAvatar>>
+>
+export type GetAvatarQueryError = ErrorType<ErrorResponse>
+
+/**
+ * An uploaded avatar. The address changes with every upload, so it is cached for good.
+ * @summary Get Avatar
+ */
+export function useGetAvatar<
+  TData = Awaited<ReturnType<typeof getAvatar>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getAvatar>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvatar>>,
+          TError,
+          Awaited<ReturnType<typeof getAvatar>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * An uploaded avatar. The address changes with every upload, so it is cached for good.
+ * @summary Get Avatar
+ */
+export function useGetAvatar<
+  TData = Awaited<ReturnType<typeof getAvatar>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getAvatar>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvatar>>,
+          TError,
+          Awaited<ReturnType<typeof getAvatar>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * An uploaded avatar. The address changes with every upload, so it is cached for good.
+ * @summary Get Avatar
+ */
+export function useGetAvatar<
+  TData = Awaited<ReturnType<typeof getAvatar>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getAvatar>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * An uploaded avatar. The address changes with every upload, so it is cached for good.
+ * @summary Get Avatar
+ */
+export function useGetAvatar<
+  TData = Awaited<ReturnType<typeof getAvatar>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getAvatar>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getGetAvatarQueryOptions(token, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
 export const getGetCurrentUserUrl = () => {
   return `/api/v1/auth/me`
 }
@@ -1411,4 +1578,194 @@ export const useCancelAccountDeletion = <
     getCancelAccountDeletionMutationOptions(options),
     queryClient,
   )
+}
+
+export const getUploadAvatarUrl = () => {
+  return `/api/v1/auth/me/avatar`
+}
+
+/**
+ * Upload a picture as the avatar (JPEG, PNG or WebP, up to 5 MB).
+ *
+ * It is cut to a centered square, reduced to 512x512 and stored as WebP without the
+ * photo's metadata. It replaces the previous upload and a chosen default avatar.
+ * @summary Upload My Avatar
+ */
+export const uploadAvatar = async (
+  bodyUploadAvatar: BodyUploadAvatar,
+  options?: Parameters<typeof http>[1],
+): Promise<UserResponse> => {
+  const formData = new FormData()
+  formData.append(`file`, bodyUploadAvatar.file)
+
+  return http<UserResponse>(getUploadAvatarUrl(), {
+    ...options,
+    method: 'PUT',
+    body: formData,
+  })
+}
+
+export const getUploadAvatarMutationKey = () => ['uploadAvatar'] as const
+
+export const getUploadAvatarMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof uploadAvatar>>,
+    TError,
+    UploadAvatarMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof uploadAvatar>>,
+  TError,
+  UploadAvatarMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUploadAvatarMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof uploadAvatar>>,
+    UploadAvatarMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return uploadAvatar(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UploadAvatarMutationResult = NonNullable<
+  Awaited<ReturnType<typeof uploadAvatar>>
+>
+export type UploadAvatarMutationBody = BodyUploadAvatar
+export type UploadAvatarMutationError = ErrorType<ErrorResponse>
+export type UploadAvatarMutationVariables = { data: BodyUploadAvatar }
+
+/**
+ * Upload a picture as the avatar (JPEG, PNG or WebP, up to 5 MB).
+ *
+ * It is cut to a centered square, reduced to 512x512 and stored as WebP without the
+ * photo's metadata. It replaces the previous upload and a chosen default avatar.
+ * @summary Upload My Avatar
+ */
+export const useUploadAvatar = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof uploadAvatar>>,
+      TError,
+      UploadAvatarMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof uploadAvatar>>,
+  TError,
+  UploadAvatarMutationVariables,
+  TContext
+> => {
+  return useMutation(getUploadAvatarMutationOptions(options), queryClient)
+}
+
+export const getDeleteAvatarUrl = () => {
+  return `/api/v1/auth/me/avatar`
+}
+
+/**
+ * Remove the uploaded avatar. Does nothing if there is none.
+ * @summary Delete My Avatar
+ */
+export const deleteAvatar = async (
+  options?: Parameters<typeof http>[1],
+): Promise<UserResponse> => {
+  return http<UserResponse>(getDeleteAvatarUrl(), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteAvatarMutationKey = () => ['deleteAvatar'] as const
+
+export const getDeleteAvatarMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteAvatar>>,
+    TError,
+    void,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteAvatar>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = getDeleteAvatarMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteAvatar>>,
+    void
+  > = () => {
+    return deleteAvatar(requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteAvatarMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteAvatar>>
+>
+
+export type DeleteAvatarMutationError = ErrorType<ErrorResponse>
+
+/**
+ * Remove the uploaded avatar. Does nothing if there is none.
+ * @summary Delete My Avatar
+ */
+export const useDeleteAvatar = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteAvatar>>,
+      TError,
+      void,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteAvatar>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getDeleteAvatarMutationOptions(options), queryClient)
 }

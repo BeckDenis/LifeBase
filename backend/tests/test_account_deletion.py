@@ -1,15 +1,18 @@
 """Account deletion with a grace period. Made-up demo values only."""
 
+import io
 from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.cli.manage_users import main as manage_users
+from app.core.storage import LocalFileStorage, get_storage
 from app.models import AuthSession, Base, Provider, User, UserIdentity
 from app.models.common import utc_now
 from app.services.account_deletion import purge_due_accounts
@@ -37,6 +40,12 @@ def request_deletion(client: TestClient, signed_in: SignedInUser) -> dict[str, s
     assert response.status_code == 200
     body: dict[str, str] = response.json()
     return body
+
+
+def png() -> bytes:
+    output = io.BytesIO()
+    Image.new("RGB", (64, 64)).save(output, format="PNG")
+    return output.getvalue()
 
 
 def rows_of(db_session: Session, user_id: object) -> dict[str, int]:
@@ -212,13 +221,26 @@ def test_purge_removes_all_of_the_users_data(
     client.patch(ME, json={"enabled_sections": ["workouts", "watchlist"]}, headers=user_a.headers)
     db_session.add(UserIdentity(user_id=user_a.user.id, provider=Provider.GOOGLE, subject="a-1"))
     db_session.commit()
+    client.put(
+        "/api/v1/auth/me/avatar",
+        files={"file": ("a.png", png(), "image/png")},
+        headers=user_a.headers,
+    )
+    client.put(
+        "/api/v1/auth/me/avatar",
+        files={"file": ("b.png", png(), "image/png")},
+        headers=user_b.headers,
+    )
+    files = get_storage()
+    assert isinstance(files, LocalFileStorage)
+    assert len(list(files.root.rglob("*.webp"))) == 2
     a_id, b_id = user_a.user.id, user_b.user.id
     assert all(count > 0 for count in rows_of(db_session, a_id).values())
     b_rows = rows_of(db_session, b_id)
 
     request_deletion(client, user_a)
-    assert purge_due_accounts(db_session) == []  # not due yet
-    deleted = purge_due_accounts(db_session, now=utc_now() + timedelta(days=31))
+    assert purge_due_accounts(db_session, get_storage()) == []  # not due yet
+    deleted = purge_due_accounts(db_session, get_storage(), now=utc_now() + timedelta(days=31))
     db_session.commit()
 
     assert deleted == ["user-a@example.test"]
@@ -227,6 +249,8 @@ def test_purge_removes_all_of_the_users_data(
     # Other users keep everything.
     assert reload(db_session, b_id) is not None
     assert rows_of(db_session, b_id) == b_rows
+    # The purged user's files are gone too; user B's picture stays.
+    assert len(list(files.root.rglob("*.webp"))) == 1
 
 
 def test_purge_command(

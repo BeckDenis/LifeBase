@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.core import db
 from app.core.config import Settings, get_settings
 from app.core.db import create_db_engine
+from app.core.storage import get_storage
 from app.main import create_app
 from app.models import ClientType, User
 from app.services.auth_sessions import IssuedTokens, create_session
@@ -34,6 +35,7 @@ def _reset_cached_settings_and_engine() -> None:
     db.get_engine.cache_clear()
     db.get_session_factory.cache_clear()
     get_settings.cache_clear()
+    get_storage.cache_clear()
 
 
 @pytest.fixture
@@ -43,12 +45,16 @@ def db_url(tmp_path: Path) -> str:
 
 
 @pytest.fixture(autouse=True)
-def isolated_settings(monkeypatch: pytest.MonkeyPatch, db_url: str) -> Iterator[None]:
+def isolated_settings(
+    monkeypatch: pytest.MonkeyPatch, db_url: str, tmp_path: Path
+) -> Iterator[None]:
     """Settings come only from the test's environment, never from .env."""
     monkeypatch.setitem(Settings.model_config, "env_file", None)
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
     monkeypatch.setenv("DATABASE_URL", db_url)
+    # Uploaded files go to the test's folder: the real data/files is untouched.
+    monkeypatch.setenv("STORAGE_DIR", str(tmp_path / "files"))
     _reset_cached_settings_and_engine()
     yield
     _reset_cached_settings_and_engine()

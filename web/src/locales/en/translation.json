@@ -56,6 +56,8 @@
     "csrf_failed": "The request was blocked for security reasons. Reload the page and try again.",
     "network": "No connection to the server. Check your internet connection.",
     "account_pending_deletion": "Your account is scheduled for deletion. Cancel the deletion to use the portal again.",
-    "email_mismatch": "This is not the email of your account."
+    "email_mismatch": "This is not the email of your account.",
+    "file_too_large": "The file is too large. The limit is 5 MB.",
+    "unsupported_image": "This file is not a supported picture. Use JPEG, PNG or WebP."
   }
 }

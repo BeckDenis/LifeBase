@@ -76,11 +76,12 @@ LifeBase/
 │   │   │   ├── config.py       Settings from environment variables
 │   │   │   ├── db.py           Engine, sessions, SQLite specifics
 │   │   │   ├── errors.py       ApiError and conversion of every error to the one format
-│   │   │   └── security.py     require_auth: the dependency that protects endpoints
+│   │   │   ├── security.py     require_auth: the dependency that protects endpoints
+│   │   │   └── storage.py      File storage for user uploads (a directory now, S3-compatible later)
 │   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users
 │   │   ├── routers/            HTTP endpoints (health, auth so far)
 │   │   ├── schemas/            Pydantic request/response schemas (error format so far)
-│   │   ├── services/           Business logic (user administration so far; later external APIs, bulk operations)
+│   │   ├── services/           Business logic (users, profile, avatars, account deletion; later external APIs, bulk operations)
 │   │   └── cli/                Command-line tools for administrators (manage_users)
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
@@ -126,7 +127,7 @@ flowchart TB
 - **routers/** translate HTTP into function calls: parse and validate input with Pydantic schemas, call a service, return a schema. No business rules here.
 - **services/** hold the rules (for example, the plan shift after a break, the 70% threshold for a completed workout, bulk status changes). They are plain Python and easy to test.
 - **models/** describe tables. Primary keys are UUIDs. Every personal table has `user_id`, and every query for personal data filters by it; shared data (watchlists) is reached only through membership.
-- **core/** provides shared building blocks through FastAPI dependencies: settings (`get_settings`), a database session per request (`get_db`), and later the current user.
+- **core/** provides shared building blocks through FastAPI dependencies: settings (`get_settings`), a database session per request (`get_db`), the current user (`CurrentUser`) and the file storage (`get_storage`).
 
 Dependencies point downwards only. Using FastAPI's dependency injection means tests can replace settings or the database without touching the code (see `backend/tests/conftest.py`).
 
@@ -148,7 +149,7 @@ Why: the same code runs on a laptop, in CI and on the server, and nothing enviro
   - every point in time is timezone-aware UTC in Python; SQLite, which has no time zone type, stores naive UTC that is converted back on read; naive values are rejected;
   - enums are stored as short strings with a CHECK constraint instead of PostgreSQL's native ENUM, which is hard to change in migrations.
 - Migrations do not import application code (it changes over time); project column types are written as plain SQLAlchemy types.
-- ✅ Tables so far: `users` (with profile settings: language, theme, default avatar code, when onboarding was finished), `user_sections` (the sections a user enabled; none by default), `user_identities` (provider accounts linked to a user), `allowed_emails` (the allow-list for the `allowlist` registration mode).
+- ✅ Tables so far: `users` (with profile settings: language, theme, default avatar code or uploaded avatar token, when onboarding was finished, scheduled deletion), `user_sections` (the sections a user enabled; none by default), `user_identities` (provider accounts linked to a user), `allowed_emails` (the allow-list for the `allowlist` registration mode).
 - Alembic takes the URL from the same settings. Tests apply all migrations to a temporary database, roll them back, and check that the models match the migrations (`alembic check`).
 
 Why SQLite first: zero administration and trivial backups for a handful of users. Why SQLAlchemy and Alembic: moving to PostgreSQL is a change of `DATABASE_URL` plus a data transfer, not a rewrite.
@@ -226,6 +227,7 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 ## 7. Security and privacy
 
 - No own passwords: users sign in with Google. Registration is configurable (`allowlist`, `invite`, `open`) and closed by default; the first admin is created by a script. Disabling a user revokes all their sessions. Refresh tokens rotate; data-changing cookie requests pass a CSRF check. ✅
+- Uploaded avatars (`services/avatars.py`): only JPEG, PNG or WebP recognized by content (Pillow), up to 5 MB and 50 million pixels (a small file can describe a huge image); stored as a centered 512x512 WebP rebuilt from the pixels, so the photo's metadata (location, camera) is dropped. The picture is served without sign-in by an address containing a random token (`GET /api/v1/avatars/{token}`, the only public endpoint with user data, agreed with the author): the API gives the address only to people allowed to see the user, and a new upload or removal makes the old address stop working. ✅
 - Users delete their own accounts with a grace period (`services/account_deletion.py`): the request (confirmed by typing the account's email) schedules the deletion `ACCOUNT_DELETION_GRACE_DAYS` ahead and ends every session; signing in again only allows reading the profile and cancelling; a daily `manage_users.py purge-deleted` deletes due accounts. Every table with personal data references `users` with `ON DELETE CASCADE`, and a test checks generically that no such table keeps a purged user's rows, so new tables are covered automatically. Copies in encrypted backups disappear as old backups expire. ✅
 - Shared watchlists are visible only to their members; invites are one-time, expire and are stored as hashes. 🗓️
 - Personal data is isolated by `user_id`, and tests verify that one user cannot read another user's data. The test fixtures `user_a` and `user_b` (two signed-in users) are ready; each data section adds its own isolation tests. 🚧
@@ -267,6 +269,7 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
 | Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
 | React Router | TanStack Router | The most used React router, mature and simple; used for plain browser routing without server rendering, since all logic lives in the API |
+| Files: product files in the repository, user files behind a storage layer (`core/storage.py`) | Files in the database; an object storage service from day one | A directory inside the backed-up data folder costs nothing and is simple to back up; the storage interface lets configuration switch to an S3-compatible bucket when several backend instances or many files need it; user files never enter the public repository |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | oxlint + Prettier for the website | ESLint | The official Vite template uses oxlint; it is much faster and checks types through the TypeScript 7 compiler, which typescript-eslint does not support yet |
 | orval + TanStack Query for the web client | openapi-typescript + openapi-fetch, hey-api; hand-written fetch code | Typed functions and React hooks generated from the schema; the popular alternatives use TypeScript's compiler API, which TypeScript 7 no longer provides |

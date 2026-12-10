@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     # Days between a user's request to delete their account and the deletion itself;
     # until then they can cancel it by signing in again.
     account_deletion_grace_days: int = Field(default=30, ge=1, le=365)
+    # Directory for files users upload (avatars). A relative path is resolved from the
+    # repository root. Keep it inside the backed-up data directory on the server.
+    storage_dir: Path = Path("data/files")
 
     @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
     @classmethod
@@ -75,6 +78,11 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("Production settings missing or invalid: " + ", ".join(problems))
         return self
+
+    @field_validator("storage_dir")
+    @classmethod
+    def _resolve_relative_storage_dir(cls, value: Path) -> Path:
+        return value if value.is_absolute() else REPO_ROOT / value
 
     @field_validator("database_url")
     @classmethod

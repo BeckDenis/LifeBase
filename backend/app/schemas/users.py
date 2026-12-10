@@ -4,9 +4,17 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    computed_field,
+    field_validator,
+)
 
 from app.models import Locale, Role, Section, Theme
+from app.services.avatars import avatar_url
 from app.services.profile import DefaultAvatar
 from app.services.users import DISPLAY_NAME_MAX_LENGTH
 
@@ -25,6 +33,7 @@ class UserResponse(BaseModel):
     default_avatar: DefaultAvatar | None = Field(
         description="Code of the chosen default avatar picture; null if none is chosen."
     )
+    avatar_token: str | None = Field(exclude=True)
     enabled_sections: list[Section] = Field(
         description="Sections the user has turned on, in the portal's order; may be empty."
     )
@@ -35,6 +44,14 @@ class UserResponse(BaseModel):
         description="When the account will be deleted; null if no deletion is requested."
     )
     updated_at: datetime
+
+    @computed_field(  # type: ignore[prop-decorator]  # pydantic's documented usage
+        description="Address of the uploaded avatar picture, relative to the site; null if "
+        "none. An uploaded picture and a default one are never set together."
+    )
+    @property
+    def avatar_url(self) -> str | None:
+        return avatar_url(self.avatar_token)
 
 
 class DeletionRequest(BaseModel):
