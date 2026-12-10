@@ -2,7 +2,7 @@
 
 # LifeBase
 
-A portal for a small group of users: a shared watchlist and personal workout tracking with charts and statistics. One backend with a versioned API serves a web app (PWA) and, later, native Android and iOS apps and an assistant that manages data with plain-language commands. The interface is available in English and Russian.
+A portal for personal and shared use: watchlists shared by invitation and personal workout tracking with charts and statistics. It runs for a small group of people but is designed to scale to thousands of users. One backend with a versioned API serves a web app (PWA) and, later, native Android and iOS apps and an assistant that manages data with plain-language commands. The interface is available in English and Russian.
 
 > **Status: in development.** The project is at an early stage. Features listed below as planned are not implemented yet.
 
@@ -10,6 +10,7 @@ A portal for a small group of users: a shared watchlist and personal workout tra
 
 **Watchlist**
 - Movies, series, cartoons, anime.
+- Create your own watchlists and invite other people into them.
 - Shared entry status (want to watch, watching, paused, watched) and genres.
 - Each user has their own ratings.
 - Search and metadata via TMDB.
@@ -48,7 +49,8 @@ flowchart LR
 
 - **One API for all clients.** Business logic lives in the backend; clients only display data and send requests.
 - **API versioning** from day one, with an up-to-date OpenAPI schema for generating clients.
-- **Two authentication schemes:** httpOnly cookie for the web, access and refresh tokens for mobile clients.
+- **Sign-in with Google** (OpenID Connect), no own passwords; httpOnly cookies for the web, access and refresh tokens for mobile clients.
+- **Ready to scale:** a stateless backend, UUID keys (records can be created offline), indexes and pagination, a path to PostgreSQL.
 - **Simple operations:** one VPS, Docker Compose, Caddy for HTTPS.
 
 Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -68,8 +70,8 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Security and privacy
 
-- Passwords are stored only as hashes (argon2 or bcrypt), login attempts are rate-limited, there is no public sign-up.
-- Personal data is isolated per user; isolation is covered by automated tests.
+- No passwords are stored: users sign in with Google. Registration is configurable (allow-list, invite-only or open) and closed by default.
+- Personal data is isolated per user, shared lists are visible only to their members; isolation is covered by automated tests.
 - The repository contains no secrets and no real data: configuration comes from environment variables, demo data lives in `seed/`.
 - Secrets are used only by the backend; clients contain no keys.
 - Every commit is scanned for leaked keys (gitleaks pre-commit hook, GitHub secret scanning).
@@ -80,15 +82,17 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - [x] Stack selection and architecture design
 - [x] Backend skeleton: FastAPI, database, migrations, tests, CI
-- [ ] Authentication and users
-- [ ] Watchlist: backend and web
+- [ ] Authentication and users (Google sign-in)
+- [ ] Website skeleton: React, translations, generated API client
+- [ ] VPS deployment, HTTPS, backups, monitoring
+- [ ] Watchlist: shared lists, invites, TMDB
 - [ ] Workouts: program, sets, statistics
 - [ ] PWA: install on a phone
-- [ ] VPS deployment, HTTPS, backups
 - [ ] Assistant: Telegram bot and MCP connector
 - [ ] Native Android app
 - [ ] Native iOS app
 - [ ] New sections (notes and more)
+- [ ] Portfolio showcase: screenshots, demo version
 
 ## Getting started
 

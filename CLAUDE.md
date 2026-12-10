@@ -1,10 +1,11 @@
 # LifeBase
 
-A portal for a small group of users: a shared watchlist and personal workout tracking with charts and statistics. One backend with a versioned API serves a web app (PWA) and, later, native Android and iOS apps and an assistant that manages data with plain-language commands.
+A portal for personal and shared use: watchlists shared by invitation and personal workout tracking with charts and statistics. The real deployment serves a small group (2-10 people, so hosting is sized for that), but as a portfolio project the design must scale to thousands of users. One backend with a versioned API serves a web app (PWA) and, later, native Android and iOS apps and an assistant that manages data with plain-language commands.
 
 ## Key traits
 - **One API for all clients.** Web, Android, iOS, the Telegram bot and the assistant use the same endpoints. All business logic lives in the backend; clients only display data.
-- **Personal data isolation.** Every query for personal data is filtered by user; isolation is covered by automated tests.
+- **Personal data isolation.** Every query for personal data is filtered by user, and shared data by list membership; isolation is covered by automated tests.
+- **Designed to scale, sized small.** Nothing that blocks growth: a stateless backend, indexes and pagination everywhere, a path to PostgreSQL and several backend instances. Still no microservices, queues or orchestrators: one well-built backend serves thousands of users.
 - **No secrets or real data in the repository.** Configuration comes from the environment; demo data lives in `seed/`.
 - **Configuration over hardcoding.** Names, addresses, domains and access lists come from configuration and user profiles.
 - **Two languages.** The interface is in English and Russian from day one (see "Language and internationalization").
@@ -12,7 +13,7 @@ A portal for a small group of users: a shared watchlist and personal workout tra
 - **Natural-language assistant.** Commands like "mark the last 5 days as sick" go through the same API, with confirmation of bulk actions and a log.
 
 ## Sections
-- **Watchlist:** movies, series, cartoons, anime. Entry status is shared, ratings are per user, with genres and TMDB search.
+- **Watchlist:** movies, series, cartoons, anime. A user creates watchlists and can invite other people into them. Entry status is shared within a watchlist, ratings are per user, with genres and TMDB search.
 - **Workouts:** training program, actual sets (reps, weight) editable after the fact, body weight, reasons for missed workouts, calendar, charts and statistics, automatic plan shift after a break. Personal data.
 - **Later:** notes and other sections.
 
@@ -49,14 +50,16 @@ A portal for a small group of users: a shared watchlist and personal workout tra
 - API changes stay backward compatible while installed apps exist.
 - Authentication supports web and mobile: a short-lived access token and a refresh token (only its hash is stored), delivered in httpOnly cookies to the web and in the response body to mobile clients.
 - Dates in ISO 8601 with time zone; units in one system (kg, meters, seconds).
-- Every personal table has `user_id`.
+- Every personal table has `user_id`; shared data is reached through membership (for example `watchlist_members`).
+- Primary keys are UUIDs, so clients can create records offline; personal and shared tables have `updated_at`.
+- The backend is stateless: sessions, rate-limit counters and similar state live in the database, never in process memory, so several instances can run side by side.
 - Errors have one format with a machine-readable code. Every endpoint requires authentication unless it is explicitly listed as public; a test enforces this.
 
 **Ready for mobile apps.** The website is built first and completely; native apps come after it. While building the website:
 - All logic stays in the API: no server-rendered pages and no web-only endpoints, so an app can do everything the website does.
 - Auth sessions record the client type; mobile sign-in later needs only one new endpoint (exchange a Google token from the native SDK for our session).
 - The OpenAPI schema is kept clean (clear operation names, documented errors), because Kotlin and Swift clients will be generated from it.
-- Personal tables have `updated_at`, so offline sync can be added later.
+- UUID primary keys and `updated_at` make offline sync possible later (offline logging in the gym is a likely need).
 - Lists are paginated; responses use ISO dates and codes instead of text.
 - Once the first app is installed, `/api/v1` is never broken.
 
@@ -89,15 +92,19 @@ LifeBase/
 ```
 
 ## Data model
-ISO 8601 dates, weight in kg, time in seconds. People's names are not in the code; the UI uses `users.display_name`.
+ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. People's names are not in the code; the UI uses `users.display_name`.
 
 **Common**
-- `users`: id, email (unique, the allow-list key), display_name, locale (en / ru), telegram_id (nullable), role (user / assistant), is_active, created_at, updated_at. No passwords.
+- `users`: id, email (unique), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, created_at, updated_at. No passwords.
+- `allowed_emails`: email, created_at. Used when the registration mode is `allowlist`.
 - `user_identities`: id, user_id, provider (google / telegram), subject (the provider's user ID), created_at. Unique (provider, subject).
 - `auth_sessions`: id, user_id, refresh_token_hash, client (web / mobile), created_at, expires_at, revoked_at
 
-**Watchlist** (shared by portal users, ratings are separate)
-- `titles`: id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_url, created_at
+**Watchlist** (shared by invitation, ratings are separate)
+- `watchlists`: id, owner_id, name, created_at, updated_at
+- `watchlist_members`: watchlist_id, user_id, role (owner / editor / viewer), created_at
+- `watchlist_invites`: id, watchlist_id, token_hash, created_by, expires_at, used_by, used_at. One-time and expiring. In the `invite` registration mode, a valid invite also lets a new person sign up.
+- `titles`: id, watchlist_id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_url, created_at
 - `genres`: id, name_en, name_ru, color
 - `title_genres`: title_id, genre_id
 - `title_ratings`: title_id, user_id, rating (1-10)
@@ -115,7 +122,8 @@ The program is stored in the database, not in code. `seed/` contains a sample pr
 ## API
 All paths are under `/api/v1`.
 - Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`
-- Watchlist: `GET/POST /titles`, `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
+- Watchlists and sharing: `GET/POST /watchlists`, `PATCH/DELETE /watchlists/{id}`, `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}`, `POST /watchlists/{id}/invites`, `POST /invites/{token}/accept`
+- Watchlist entries: `GET/POST /titles` (filtered by `watchlist_id`), `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
 - Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
 - Bulk operations: `POST /sessions/bulk-status` (mark a period in one request)
 - Statistics: `GET /stats/workouts?from=&to=`
@@ -131,7 +139,8 @@ The assistant acts through the same API under a separate account (`role = assist
 
 **Authentication and access**
 - No own passwords: users sign in with Google (OpenID Connect with state, nonce and PKCE). The portal stores no passwords.
-- No public sign-up: a script adds a user by email (the allow-list); a sign-in from any other account is refused. The same script disables a user and revokes all their sessions.
+- The registration mode comes from configuration: `allowlist` (only emails added by a script; the default), `invite` (only with a valid invite) or `open` (anyone with a provider account). The real deployment uses a closed mode. The first admin is created by a script; the same script disables a user and revokes all their sessions.
+- Shared data is accessible only to members of the list; invites are one-time, expire, and are stored as hashes.
 - Refresh tokens are stored only as hashes, rotate on every refresh and can be revoked.
 - Cookies have httpOnly, Secure and SameSite flags; cookie-authenticated requests are protected against CSRF. Traffic is protected by HTTPS.
 - Personal data is isolated by `user_id`; automated tests verify that other users' data is inaccessible.
@@ -197,10 +206,10 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    1. Test coverage in CI (Backlog).
    2. Type checking with mypy (Backlog).
    3. One error format with codes; a test that every endpoint requires authentication unless listed as public.
-   4. `users` and `user_identities` tables and migration.
-   5. Script to add a user by email and to disable a user (revoking all sessions).
-   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`.
-   7. Google sign-in (`/auth/google/start`, `/auth/google/callback`), own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests.
+   4. UUID primary keys as the project convention; `users`, `user_identities` and `allowed_emails` tables and migration.
+   5. Script to create the first admin, add an allowed email and disable a user (revoking all sessions).
+   6. Author's part, with step-by-step instructions: Google Cloud project and OAuth client. Settings `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SECRET_KEY`, `REGISTRATION_MODE`.
+   7. Google sign-in (`/auth/google/start`, `/auth/google/callback`) with the registration mode check, own session (access token + refresh token in `auth_sessions`), `GET /auth/me`. Google is mocked in tests. The `invite` mode is completed in stage 6, when invites exist.
    8. `POST /auth/refresh` with rotation, `POST /auth/logout`, CSRF protection.
    9. `PATCH /auth/me` (language, display name); "current user" dependency and two-user fixtures for isolation tests.
    10. httpx2 (Backlog), `docs/ARCHITECTURE.md` and READMEs.
@@ -221,11 +230,13 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    6. Encrypted off-server backups and a tested restore.
    7. Monitoring: external `/health` check with alerts, log rotation; Dependabot for Docker images.
 6. **Watchlist.**
-   1. Titles, genres (names in both languages) and ratings tables, migration, demo data in `seed/`.
-   2. API: list with filters and pagination, create, edit, delete, rate; a test that ratings are per user.
-   3. TMDB: API key (author), search, caching of localized data, required TMDB attribution.
-   4. Web: list, filters, add via search, status changes, ratings.
-   5. Import of the author's real data from `private/` directly to the server.
+   1. Watchlists and members: tables, API, a test that non-members have no access.
+   2. Invites: create, accept (also signs up a new person in the `invite` mode), expiry, revoke a member.
+   3. Titles, genres (names in both languages) and ratings tables, migration, demo data in `seed/`.
+   4. API: entries with filters and pagination, create, edit, delete, rate; a test that ratings are per user.
+   5. TMDB: API key (author), search, caching of localized data, required TMDB attribution.
+   6. Web: watchlists, invites, entries, filters, add via search, status changes, ratings.
+   7. Import of the author's real data from `private/` directly to the server.
 7. **Workouts.**
    1. Decide how time zones define a workout's date.
    2. Program: tables, sample program in `seed/`, `GET/PUT /program`, program page.
