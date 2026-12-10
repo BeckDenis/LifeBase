@@ -59,6 +59,28 @@ repos:
         pass_filenames: false
         files: ^backend/.*\.py$
 
+      # Website: format (Prettier), lint (oxlint, type-aware) and type check (TypeScript).
+      # Run through npm with the website's own dependencies (npm ci --prefix web).
+      # CI skips these hooks in the lint job and runs the same npm scripts in the web job.
+      - id: web-format
+        name: web format (prettier)
+        entry: python scripts/run_in_web.py format
+        language: python
+        pass_filenames: false
+        files: ^web/
+      - id: web-lint
+        name: web lint (oxlint)
+        entry: python scripts/run_in_web.py lint:fix
+        language: python
+        pass_filenames: false
+        files: ^web/
+      - id: web-typecheck
+        name: web type check (tsc)
+        entry: python scripts/run_in_web.py typecheck
+        language: python
+        pass_filenames: false
+        files: ^web/
+
       # Backend tests before sending changes to GitHub (git push).
       - id: backend-tests
         name: backend tests (pytest)

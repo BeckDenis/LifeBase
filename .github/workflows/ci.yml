@@ -41,10 +41,12 @@ jobs:
       # the full history is scanned by the "secrets" job below.
       # mypy is skipped here: it needs the project's dependencies,
       # so it runs in the "tests" jobs below.
+      # The web-* hooks are skipped here: they need the website's npm dependencies
+      # (a web job runs them from stage 4, step 2).
       - name: Run hooks on all files
         run: pre-commit run --all-files --show-diff-on-failure
         env:
-          SKIP: gitleaks,mypy
+          SKIP: gitleaks,mypy,web-format,web-lint,web-typecheck
 
   tests:
     name: Tests (Python ${{ matrix.python-version }})

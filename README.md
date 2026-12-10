@@ -66,9 +66,9 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 |---|---|
 | Backend | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic, PyJWT, httpx2 |
 | Database | SQLite (ready to move to PostgreSQL) |
-| Web | React, TypeScript, Vite, PWA |
+| Web | React, TypeScript 7, Vite, PWA |
 | Tests | pytest with coverage (pytest-cov), Vitest |
-| Code quality | pre-commit, ruff, mypy (strict), gitleaks |
+| Code quality | pre-commit, ruff, mypy (strict), oxlint (type-aware), Prettier, gitleaks |
 | Deployment | Docker Compose, Caddy |
 | External services | TMDB API, Claude API (assistant) |
 | Mobile clients | Android, then iOS (technology chosen before that stage) |
@@ -102,7 +102,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Getting started
 
-Requirements: [Git](https://git-scm.com/) and [Python 3.14](https://www.python.org/downloads/) (3.12 is the minimum). Commands are for Windows PowerShell and run from the repository root; Linux/macOS commands are below.
+Requirements: [Git](https://git-scm.com/), [Python 3.14](https://www.python.org/downloads/) (3.12 is the minimum) and [Node.js 26](https://nodejs.org/) (the website). Commands are for Windows PowerShell and run from the repository root; Linux/macOS commands are below.
 
 ```powershell
 # 1. Get the code
@@ -112,6 +112,7 @@ cd LifeBase
 # 2. Virtual environment and dependencies
 py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+npm ci --prefix web
 
 # 3. Git hooks (secret scan, lint, tests before push)
 .\.venv\Scripts\python.exe -m pre_commit install
@@ -128,11 +129,15 @@ Copy-Item .env.example .env
 
 # 7. Start the server (Ctrl+C to stop)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
+
+# 8. In a second terminal: start the website (Ctrl+C to stop)
+npm --prefix web run dev
 ```
 
 Then open:
 - http://127.0.0.1:8000/api/v1/health — should return `{"status":"ok","app":"LifeBase"}`
 - http://127.0.0.1:8000/docs — interactive API documentation
+- http://localhost:5173 — the website (development server)
 
 <details>
 <summary>Linux / macOS</summary>
@@ -141,11 +146,13 @@ Then open:
 git clone https://github.com/BeckDenis/LifeBase.git && cd LifeBase
 python3.14 -m venv .venv
 .venv/bin/python -m pip install -r backend/requirements-dev.txt
+npm ci --prefix web
 .venv/bin/python -m pre_commit install
 cp .env.example .env  # optional
 .venv/bin/python -m alembic -c backend/alembic.ini upgrade head
 .venv/bin/python -m pytest backend
 .venv/bin/python -m uvicorn app.main:app --app-dir backend --reload
+npm --prefix web run dev  # in a second terminal
 ```
 </details>
 
