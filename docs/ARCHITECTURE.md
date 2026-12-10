@@ -62,6 +62,7 @@ LifeBase/
 ├── docker-compose.yml          The whole system on one machine: migrations, backend, Caddy
 ├── .dockerignore               What never enters an image (secrets, data, local tools)
 ├── deploy/caddy/               Caddyfile (HTTPS, security headers, routing) and the web image
+├── deploy/server/              Server configuration (SSH, automatic updates, Docker repository); see docs/SERVER.md
 ├── .pre-commit-config.yaml     Git hooks run before commit and before push
 ├── ruff.toml                   Python lint and format settings
 ├── .gitattributes              LF line endings in the repository
@@ -291,7 +292,8 @@ flowchart LR
 - ✅ **Backend** runs one uvicorn process (SQLite has one writer), is not published on the host, and trusts the forwarded headers of Caddy on the private Compose network, so logs see the real client address and scheme. A Docker health check calls `/api/v1/health`; Caddy starts once the backend is healthy.
 - ✅ **Configuration.** One env file next to `docker-compose.yml` (`.env` on the server, `.env.docker` locally, both outside Git). Compose passes each backend setting by name (a test checks the list against `Settings`), so nothing else in the file reaches a container. Website settings (`VITE_*`) are build arguments. Containers default to `APP_ENV=production`, which refuses to start without the security settings.
 - ✅ **Data** lives in the `data` volume (database and uploaded files), the one thing backups must cover. Container logs are capped at 3 x 10 MB each.
-- 🗓️ The server itself (provider, hardening), the release process, backups and monitoring: stage 5, steps 3-8.
+- ✅ **Server.** A VPS in Europe (2 vCPU, 4 GB) with Ubuntu LTS; the domain's DNS points to it directly (no proxy in front, Caddy holds the certificates). Hardening: SSH by key only (no passwords, no root), a firewall that admits only SSH (rate limited), HTTP and HTTPS, daily automatic security updates with a nightly reboot when a kernel needs it. Docker publishes ports past the firewall, so only Caddy publishes any. Every step and the config files: [docs/SERVER.md](SERVER.md), `deploy/server/`.
+- 🗓️ The release process, backups and monitoring: stage 5, steps 5-8.
 
 If the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows. There are no microservices, queues or orchestrators: one backend serves thousands of users.
 
@@ -309,6 +311,7 @@ If the load ever grows, the steps are PostgreSQL and more backend containers beh
 | Watchlists owned by a user, shared by invitation; registration mode in configuration | One watchlist for all users; no sign-up at all | Works both for a closed group and for many unrelated users; the real deployment stays closed |
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
+| OVHcloud VPS in Europe, Cloudflare Registrar for the domain (DNS only) | Hetzner, netcup, regional providers; Cloudflare proxy | Most resources for the price among the compared providers; Compose makes moving easy; DNS-only keeps Caddy in charge of certificates and avoids depending on the proxy's reachability |
 | Caddy as the reverse proxy | nginx + certbot, Traefik | Automatic HTTPS certificates and renewal with no extra tools, a short readable configuration, HTTP/3 |
 | Tailwind CSS + shadcn/ui for the website | MUI, Mantine, Chakra UI | The whole look (colors of both themes, radii, fonts) lives in CSS variables in one file, and the component code is ours, so a custom design does not fight a library's own style; Radix primitives underneath keep menus and dialogs accessible |
 | Profile changes save at once, like phone settings | One Save button for the whole page | Nothing is lost by leaving the page, and it is how settings work on the phones the portal is mostly used on; only the free-text name has its own Save button |

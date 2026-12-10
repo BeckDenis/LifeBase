@@ -76,6 +76,7 @@ LifeBase/
   .env.example
   docker-compose.yml # migrate, backend, caddy; settings from an env file
   deploy/caddy/      # Caddyfile and the web image (website build + Caddy)
+  deploy/server/     # server configuration files (SSH, automatic updates, Docker repository)
   backend/           # Dockerfile at the top
     app/
       main.py
@@ -237,8 +238,8 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 5. **Deployment** (spending is agreed with the author in advance). Audience regions, budget and domain choice are recorded in `private/product-notes.md`; the domain name lives only in configuration. No separate staging server: the local Docker Compose setup is the rehearsal.
    1. Backend ready for a server: SQLite in WAL mode (reads do not wait for writes, consistent copies while running), `/health` also checks the database. *(done)*
    2. Backend Docker image, web build (`VITE_*` passed at build time, never in the repository), Caddy with automatic HTTPS, security headers (HSTS, CSP, no framing) and a request size limit, uvicorn trusting Caddy's forwarded headers, `docker-compose.yml`. Built and checked locally in Docker Desktop before anything is bought. *(done; migrations in a one-shot `migrate` service; local run with `.env.docker` and `https://localhost`)*
-   3. Choose a VPS and a domain (compare current prices; the server region is decided here, weighing data localization laws in the users' countries and network blocking of hosting providers in those countries, checked from there); DNS.
-   4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates.
+   3. Choose a VPS and a domain (compare current prices; the server region is decided here, weighing data localization laws in the users' countries and network blocking of hosting providers in those countries, checked from there); DNS. *(done; OVHcloud VPS-1 in Europe, Ubuntu 26.04 LTS; domain at Cloudflare Registrar, DNS only, not proxied)*
+   4. Server hardening before the app goes live: SSH keys only, firewall, automatic security updates. *(done; Docker installed; steps in `docs/SERVER.md`, config files in `deploy/server/`)*
    5. First release and the release process: migrations run as a separate step before the backend starts (never by several instances at once); where images are built (on the server or in GitHub Actions) and whether to deploy automatically after a merge are decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions).
    6. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog); the privacy policy names where data is stored and which services receive it (hosting, backup storage).
    7. Encrypted off-server backups with a stated retention period (a deleted account stays in old backups until they expire; the privacy policy says so) and a tested restore.
