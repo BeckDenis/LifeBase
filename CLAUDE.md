@@ -166,9 +166,16 @@ The assistant acts through the same API under a separate account (`role = assist
 - When the stack, structure or agreements change, this file is updated. `docs/ARCHITECTURE.md` (project map, responsibilities, key decisions) is updated in the same PR when structure, responsibilities or key decisions change.
 - A task is done when the code runs, tests pass, access rights are verified, the changes contain no secrets or personal data, and the changes are committed.
 
+## Sessions and context
+Knowledge lives in the repository, not in a chat. Every decision that should outlive the current session goes into this file, `docs/ARCHITECTURE.md` or the Backlog.
+- **One Claude Code session per roadmap stage.** Within a stage, keep working in the same session and let the app compact the context automatically when it fills up. At a stage boundary, start a new session instead of carrying a long, repeatedly compacted history.
+- **At the start of a session:** read this file and `docs/ARCHITECTURE.md`; switch to `main` and pull; find the first roadmap stage not marked done; review the Backlog for items that are due; then tell the author (in Russian) where the project stands and propose a plan of small steps for the stage, starting with any due Backlog items. Do not start work before the author agrees.
+- **At the end of a stage:** make sure every decision and agreement from the session is written down here, in `docs/ARCHITECTURE.md` or in the Backlog; mark the stage as done in the roadmap; then suggest the author start a new session for the next stage.
+
 ## Roadmap
-1. Development environment: Git, Python, Node, Docker, repository.
-2. Backend skeleton: FastAPI, database, migrations, tests, secret scanning, CI.
+Stages marked *(done)* are finished; the first unmarked stage is the current one.
+1. Development environment: Git, Python, Node, Docker, repository. *(done)*
+2. Backend skeleton: FastAPI, database, migrations, tests, secret scanning, CI. *(done)*
 3. Authentication and users.
 4. Watchlist: backend, web, data import, TMDB.
 5. Workouts: program, entering and editing sets, bulk marks, body weight, charts and statistics.
