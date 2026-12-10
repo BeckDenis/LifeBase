@@ -15,6 +15,6 @@ class HealthResponse(BaseModel):
     app: str
 
 
-@router.get("/health", response_model=HealthResponse)
+@router.get("/health", response_model=HealthResponse, operation_id="get_health")
 def health(settings: Annotated[Settings, Depends(get_settings)]) -> HealthResponse:
     return HealthResponse(status="ok", app=settings.app_name)

@@ -27,7 +27,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
-      exclude: ['src/main.tsx', 'src/test/**', 'src/**/*.test.{ts,tsx}'],
+      exclude: [
+        'src/main.tsx',
+        'src/test/**',
+        'src/**/*.test.{ts,tsx}',
+        // Generated from the OpenAPI schema; our code that wraps it is tested.
+        'src/api/generated.ts',
+      ],
       reporter: ['text', 'html'],
       // CI fails when coverage drops below these values.
       thresholds: {

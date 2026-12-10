@@ -13,6 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "coverage": "vitest run --coverage",
+    "api:generate": "orval --config orval.config.ts && prettier --write --log-level warn src/api/generated.ts",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix --deny-warnings",
     "format": "prettier --write .",
@@ -20,6 +21,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -33,11 +35,15 @@
     "@vitejs/plugin-react": "^6.3.0",
     "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
+    "orval": "^8.52.0",
     "oxlint": "^1.94.0",
     "oxlint-tsgolint": "^7.0.2009",
     "prettier": "^3.10.2",
     "typescript": "~7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "esbuild": false
   }
 }
