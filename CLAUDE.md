@@ -15,7 +15,9 @@ A portal for personal and shared use: watchlists shared by invitation and person
 ## Sections
 - **Watchlist:** movies, series, cartoons, anime. A user creates watchlists and can invite other people into them. Entry status is shared within a watchlist, ratings are per user, with genres and TMDB search.
 - **Workouts:** training program, actual sets (reps, weight) editable after the fact, body weight, reasons for missed workouts, calendar, charts and statistics, automatic plan shift after a break. Personal data.
-- **Later:** notes and other sections.
+- **Later:** notes, to-dos and other sections.
+
+The portal is a hub of sections (mini-apps): each user enables the sections they use. Navigation and the home page (a summary of cards, one per enabled section) are built from the enabled sections; a section may ask for its own data when it is enabled (for example height and weight for workouts).
 
 ## Language and internationalization
 **Project language**
@@ -96,7 +98,7 @@ LifeBase/
 ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. People's names are not in the code; the UI uses `users.display_name`.
 
 **Common**
-- `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, created_at, updated_at. No passwords.
+- `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, created_at, updated_at. No passwords. Stage 4 adds: theme (system / light / dark), onboarding completed, avatar (one of the default avatars or an uploaded image; never the provider's photo) and the enabled sections (exact columns decided in step 4.7).
 - `allowed_emails`: email, created_at. Used when the registration mode is `allowlist`.
 - `user_identities`: id, user_id, provider (google / telegram), subject (the provider's user ID), created_at. Unique (provider, subject) and (user_id, provider): one account per provider per user. Deleted together with the user.
 - `auth_sessions`: id, user_id, refresh_token_hash, previous_refresh_token_hash (detects reuse of a replaced token), client (web / mobile), created_at, expires_at, revoked_at
@@ -122,7 +124,7 @@ The program is stored in the database, not in code. `seed/` contains a sample pr
 
 ## API
 All paths are under `/api/v1`.
-- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`
+- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH/DELETE /auth/me` (delete removes the account and all personal data), avatar upload (path decided in step 4.8)
 - Watchlists and sharing: `GET/POST /watchlists`, `PATCH/DELETE /watchlists/{id}`, `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}`, `POST /watchlists/{id}/invites`, `POST /invites/{token}/accept`
 - Watchlist entries: `GET/POST /titles` (filtered by `watchlist_id`), `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
 - Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
@@ -221,15 +223,18 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    3. Local development: the Vite dev server proxies `/api` to the backend (same origin, no CORS); `PUBLIC_URL` points to the dev server. Author's part: add the dev server's callback URL to the Google OAuth client.
    4. API client generated from OpenAPI; a snapshot of the schema is committed and CI checks that it and the client match the backend. The client refreshes an expired access token automatically, one refresh at a time, and retries the request.
    5. Translations en/ru (library chosen at this step), a key-parity test, browser language before login and profile language after; error codes translated.
-   6. Mobile-first layout and navigation; UI library and router chosen at this step.
-   7. Sign-in, profile (language, display name) and sign-out pages.
-   8. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file.
+   6. Layout and navigation for phone and desktop (both must look complete: bottom tabs on phones, side menu and multi-column layouts on desktop); light and dark themes through theme variables only; home page as a summary of section cards (placeholders); navigation built from the enabled sections. UI library and router chosen at this step.
+   7. Backend profile: theme, onboarding completed, default avatar choice, enabled sections; `DELETE /auth/me` with a test that all of the user's data is removed.
+   8. Backend avatar upload: size and type limits checked by content, resizing, storage in the data directory (included in backups).
+   9. Web first visit: welcome screen with Google sign-in and a privacy policy notice; a basic privacy policy page in both languages (operator contact from configuration); onboarding after the first sign-in: display name (prefilled from Google, editable), language, theme, avatar.
+   10. Web profile: display name, language, theme, avatar (default or upload), enabled sections, sign-out, account deletion with confirmation.
+   11. Documentation: the web app in `docs/ARCHITECTURE.md`, both READMEs (how to run the website), web commands in this file.
 5. **Deployment** (spending is agreed with the author in advance).
    1. Choose a VPS and a domain (compare current prices); DNS.
    2. Backend Docker image, web build, Caddy with automatic HTTPS, `docker-compose.yml`.
    3. Release process with automatic migrations; whether to deploy automatically after a merge is decided here.
    4. Server hardening: SSH keys only, firewall, automatic security updates.
-   5. Production domain in the Google OAuth client; move the OAuth app out of Testing.
+   5. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog).
    6. Encrypted off-server backups and a tested restore.
    7. Monitoring: external `/health` check with alerts, log rotation; Dependabot for Docker images.
 6. **Watchlist.**
@@ -261,4 +266,8 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 ## Backlog (technical debt and deferred improvements)
 Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
 - **Telegram sign-in.** Telegram supports OpenID Connect, so it reuses the Google sign-in code. Telegram does not provide an email, so it works as "link Telegram to an existing user" from the profile, stored in `user_identities`. Check whether the bot's registered origins allow local development. Trigger: stage 9 (assistant), when the Telegram bot exists.
+- **Full privacy policy and Google OAuth verification.** Replace the basic policy with a complete one (reviewed by the author) and move the Google OAuth app out of Testing. Trigger: when the author decides to open the portal beyond test users.
+- **Admin panel in the web app.** Users, allow-list and disabling a user through admin-only API endpoints instead of `scripts/manage_users.py`. Trigger: when the script is no longer enough.
+- **Load testing.** Verify the "thousands of users" design goal with a load test of the main endpoints. Trigger: after the website and deployment are done.
+- **Achievements.** Achievements shown in the user's profile. Trigger: after the main sections are done.
 - **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.
