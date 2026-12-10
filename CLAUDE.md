@@ -40,7 +40,7 @@ A portal for personal and shared use: watchlists shared by invitation and person
 - **Web:** React + TypeScript + Vite, PWA (installable to the home screen on Android and iOS), mobile-first, i18n library for translations.
 - **Charts:** Recharts or Chart.js.
 - **Movie data:** TMDB API, cached in our own database.
-- **Tests:** pytest for the backend, Vitest for the web.
+- **Tests:** pytest with coverage (pytest-cov) for the backend, Vitest for the web.
 - **Code quality:** pre-commit with gitleaks, ruff and file hygiene hooks; GitHub Actions CI; Dependabot.
 - **Deployment:** Docker Compose on one VPS, Caddy for HTTPS. Local development on Windows (Docker Desktop + WSL2).
 - **Mobile clients:** Android, then iOS (cloud builds). The technology is chosen before the Android stage, favouring shared code for both platforms (Kotlin/Compose Multiplatform or Flutter).
@@ -169,13 +169,13 @@ The assistant acts through the same API under a separate account (`role = assist
   1. After pushing and opening the PR, Claude keeps the reply short and ends it with a status line as the very last line (in the author's language, starting with ⏳): CI checks are running for PR #N, they usually take about a minute, Claude will report back on its own when they finish. While CI runs, the last visible text must be this status, never other content. The end-of-turn status says the same. Claude starts a background listener for the PR's CI completion event: `gh event listen --resource <PR URL> --event com.github.pull_request.check_suite.status.changed.v1 --timeout 30m`. Right after it attaches, Claude reads the current checks once, in case CI already finished.
   2. When the listener exits (event or timeout), Claude reads the checks (`gh pr checks <number>`). If some are still pending, Claude starts the listener again.
   3. All checks green: Claude briefly states what the PR contains and asks the author whether to merge. Any check red: Claude reads the log, fixes the problem on the same branch, pushes and goes back to step 1, without asking about merging.
-- CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every PR and every push to `main`: lint (all pre-commit hooks except gitleaks), tests on Python 3.12 and 3.14, gitleaks over the full history. A PR is merged only with green CI. Actions are pinned to commit SHAs; the workflow has read-only permissions.
+- CI (`.github/workflows/ci.yml`, GitHub Actions) runs on every PR and every push to `main`: lint (all pre-commit hooks except gitleaks), tests on Python 3.12 and 3.14 with a coverage threshold, gitleaks over the full history. A PR is merged only with green CI. Actions are pinned to commit SHAs; the workflow has read-only permissions.
 - Dependabot (`.github/dependabot.yml`) opens weekly PRs for pip and GitHub Actions updates (minor and patch grouped). They go through the same CI and merge rule. Pre-commit hook versions are updated manually with `pre-commit autoupdate`.
 - Write PR descriptions to a file and pass `--body-file`: Windows PowerShell 5.1 mangles arguments with embedded quotes.
 - Merge method: `gh pr merge <number> --squash --delete-branch`. The whole PR becomes one commit in `main`, the branch is deleted on GitHub. After merging: `git switch main` and `git pull`.
 
 ## Development
-- Commands (PowerShell, from the repository root): tests `.\.venv\Scripts\python.exe -m pytest backend`, server `.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload`. Backend settings are defined in `backend/app/core/config.py`; tests get settings without `.env` (fixture in `backend/tests/conftest.py`).
+- Commands (PowerShell, from the repository root): tests `.\.venv\Scripts\python.exe -m pytest backend`, tests with coverage (as in CI) `... -m pytest backend --cov --cov-config=backend/pyproject.toml`, server `.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload`. Backend settings are defined in `backend/app/core/config.py`; tests get settings without `.env` (fixture in `backend/tests/conftest.py`).
 - Git hooks (`.pre-commit-config.yaml`): before commit gitleaks (secrets), ruff (lint and format, settings in `ruff.toml`), `english-only` and file hygiene checks; before push the backend tests (`scripts/run_backend_tests.py`). Once after cloning: `.\.venv\Scripts\python.exe -m pre_commit install`. All checks manually: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`. If a hook fixed files itself, stage them again (`git add`) and repeat the commit. Hooks are never bypassed with `--no-verify`.
 - Line endings in the repository are LF only (`.gitattributes`), except `*.ps1`, `*.bat`, `*.cmd`.
 - Database: the URL comes from `DATABASE_URL` (default `sqlite:///data/lifebase.db`; a relative path is resolved from the repository root; `data/` is excluded from Git). The connection lives in `backend/app/core/db.py`, all SQLite specifics are kept there. Models inherit `Base` from `backend/app/models/base.py` and are imported in `backend/app/models/__init__.py`.
@@ -203,7 +203,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 1. Development environment: Git, Python, Node, Docker, repository. *(done)*
 2. Backend skeleton: FastAPI, database, migrations, tests, secret scanning, CI. *(done)*
 3. **Authentication and users (Google sign-in).**
-   1. Test coverage in CI (Backlog).
+   1. Test coverage in CI (Backlog). *(done)*
    2. Type checking with mypy (Backlog).
    3. One error format with codes; a test that every endpoint requires authentication unless listed as public.
    4. UUID primary keys as the project convention; `users`, `user_identities` and `allowed_emails` tables and migration.
@@ -258,7 +258,6 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 ## Backlog (technical debt and deferred improvements)
 Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
 - **httpx2 for the test client.** Pytest shows `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead`. Check the Starlette/FastAPI docs for the recommended replacement and switch `backend/requirements-dev.txt`. Trigger: before the warning becomes an error (a Starlette/FastAPI major update, or a Dependabot PR that breaks tests), or at the latest before stage 4.
-- **Test coverage.** Add `pytest-cov`, report coverage in CI and fail below a threshold set just under the current value. Trigger: when real business logic appears (stage 3, authentication).
 - **Type checking.** Add mypy or pyright for `backend/app` as a pre-commit hook and CI step, fix the findings. Trigger: stage 3 or when the backend grows beyond the skeleton.
 - **Telegram sign-in.** Telegram supports OpenID Connect, so it reuses the Google sign-in code. Telegram does not provide an email, so it works as "link Telegram to an existing user" from the profile, stored in `user_identities`. Check whether the bot's registered origins allow local development. Trigger: stage 9 (assistant), when the Telegram bot exists.
 - **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.

@@ -62,7 +62,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Backend | Python 3.14, FastAPI, SQLAlchemy 2, Alembic, Pydantic |
 | Database | SQLite (ready to move to PostgreSQL) |
 | Web | React, TypeScript, Vite, PWA |
-| Tests | pytest, Vitest |
+| Tests | pytest with coverage (pytest-cov), Vitest |
 | Code quality | pre-commit, ruff, gitleaks |
 | Deployment | Docker Compose, Caddy |
 | External services | TMDB API, Claude API (assistant) |
@@ -116,8 +116,9 @@ Copy-Item .env.example .env
 # 5. Create the local database (SQLite in data/)
 .\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
 
-# 6. Run the tests
+# 6. Run the tests (the second command also reports test coverage, as CI does)
 .\.venv\Scripts\python.exe -m pytest backend
+.\.venv\Scripts\python.exe -m pytest backend --cov --cov-config=backend/pyproject.toml
 
 # 7. Start the server (Ctrl+C to stop)
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload

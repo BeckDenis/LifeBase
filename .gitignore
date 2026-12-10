@@ -9,4 +9,7 @@ __pycache__/
 private/
 CLAUDE.local.md
 .pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
 data/
