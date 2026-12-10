@@ -1,0 +1,25 @@
+# Dependabot opens pull requests with dependency updates and security fixes.
+version: 2
+updates:
+  # Python dependencies of the backend (requirements.txt and requirements-dev.txt).
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+    groups:
+      # Minor and patch updates arrive as one PR; major updates come separately.
+      python-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Actions used in GitHub Actions workflows (pinned by SHA).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns: ["*"]
