@@ -23,7 +23,8 @@
       {
         "allow": ["**/*.css", "@testing-library/jest-dom/vitest"]
       }
-    ]
+    ],
+    "import/no-named-as-default-member": "off"
   },
   "ignorePatterns": ["dist", "coverage", "src/api/generated.ts"]
 }

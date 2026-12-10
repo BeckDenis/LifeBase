@@ -182,8 +182,8 @@ sequenceDiagram
 The portal is bilingual (English and Russian) from day one. The rule that makes this cheap: **the API is language-neutral.**
 
 - The API returns data and codes: statuses (`want`, `done`), kinds (`movie`, `anime`), error codes (`title_not_found`). It never returns UI phrases.
-- 🗓️ Each client translates codes with its own translation files; a test checks that all languages have the same keys.
-- 🚧 The user's language is stored in the profile (`users.locale`, changed with `PATCH /auth/me`); before login the browser language is used (web app, stage 4).
+- ✅ Each client translates codes with its own translation files. The website uses react-i18next with one JSON file per language (`web/src/locales/`); keys are typed, and tests check that every language has the same keys and that every API error code is translated.
+- ✅ The user's language is stored in the profile (`users.locale`, changed with `PATCH /auth/me`). Before sign-in the website uses the browser's preferred language (or the build-time default `VITE_DEFAULT_LOCALE`); after sign-in it switches to the profile's language. `<html lang>` follows the current language.
 - 🗓️ Reference data that users see (genres) stores names in both languages; user-generated content (notes, exercise names) is not translated.
 
 Why: translations live where the text is shown, so web, mobile and the bot can each format text for their screen, and adding a language does not touch the backend logic.
@@ -254,6 +254,7 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | UUID primary keys | Auto-increment integers | Clients (offline PWA, mobile apps) can create records without the server; IDs do not reveal record counts |
 | Watchlists owned by a user, shared by invitation; registration mode in configuration | One watchlist for all users; no sign-up at all | Works both for a closed group and for many unrelated users; the real deployment stays closed |
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
+| react-i18next for website translations | react-intl (FormatJS), Lingui | The most used React translation library, supports TypeScript 7 and typed keys; plain JSON files that other clients (the bot) can reuse |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | oxlint + Prettier for the website | ESLint | The official Vite template uses oxlint; it is much faster and checks types through the TypeScript 7 compiler, which typescript-eslint does not support yet |
 | orval + TanStack Query for the web client | openapi-typescript + openapi-fetch, hey-api; hand-written fetch code | Typed functions and React hooks generated from the schema; the popular alternatives use TypeScript's compiler API, which TypeScript 7 no longer provides |

@@ -1,0 +1,28 @@
+{
+  "app": {
+    "tagline": "Your personal portal: watchlists and workouts"
+  },
+  "language": {
+    "native": "English"
+  },
+  "errors": {
+    "bad_request": "The request could not be processed.",
+    "not_authenticated": "Please sign in to continue.",
+    "forbidden": "You do not have access to this.",
+    "not_found": "Nothing was found.",
+    "method_not_allowed": "This action is not available.",
+    "conflict": "This conflicts with existing data.",
+    "validation_error": "Some fields are filled in incorrectly.",
+    "internal_error": "Something went wrong on our side. Please try again later.",
+    "http_error": "The server answered with an error. Please try again later.",
+    "sign_in_unavailable": "Sign-in is not available right now.",
+    "sign_in_cancelled": "Sign-in was cancelled.",
+    "sign_in_failed": "Sign-in failed. Please try again.",
+    "email_not_verified": "Your Google account email is not verified.",
+    "registration_closed": "Registration is closed. Ask the administrator for access.",
+    "account_disabled": "Your account is disabled.",
+    "account_conflict": "This Google account is already linked to another user.",
+    "csrf_failed": "The request was blocked for security reasons. Reload the page and try again.",
+    "network": "No connection to the server. Check your internet connection."
+  }
+}
