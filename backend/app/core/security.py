@@ -7,7 +7,7 @@ endpoint is reachable without sign-in.
 
 from typing import Annotated
 
-from fastapi import Depends, Response
+from fastapi import Depends, Request, Response
 from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -27,7 +27,16 @@ cookie_scheme = APIKeyCookie(name=ACCESS_TOKEN_COOKIE, auto_error=False)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+# What a user whose account is scheduled for deletion may still do: see their profile
+# (it shows the deletion date) and cancel the deletion. Sign-in, refresh and sign-out
+# are public endpoints and work as usual.
+ALLOWED_WHILE_DELETION_PENDING = frozenset(
+    {("GET", "/api/v1/auth/me"), ("DELETE", "/api/v1/auth/me/deletion")}
+)
+
+
 def require_auth(
+    request: Request,
     cookie_token: Annotated[str | None, Depends(cookie_scheme)],
     bearer: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     settings: Annotated[Settings, Depends(get_settings)],
@@ -42,9 +51,15 @@ def require_auth(
     if not token or settings.secret_key is None:
         raise ApiError(401, ErrorCode.NOT_AUTHENTICATED)
     try:
-        return authenticate(db, token, settings.secret_key)
+        user = authenticate(db, token, settings.secret_key)
     except InvalidTokenError:
         raise ApiError(401, ErrorCode.NOT_AUTHENTICATED) from None
+    if (
+        user.deletion_scheduled_at is not None
+        and (request.method, request.url.path) not in ALLOWED_WHILE_DELETION_PENDING
+    ):
+        raise ApiError(403, ErrorCode.ACCOUNT_PENDING_DELETION)
+    return user
 
 
 # Endpoint parameter type for the signed-in user: `def handler(user: CurrentUser)`.

@@ -45,6 +45,7 @@ def test_me_with_bearer_token(
         "default_avatar": None,
         "enabled_sections": [],
         "onboarding_completed_at": None,
+        "deletion_scheduled_at": None,
     }
 
 

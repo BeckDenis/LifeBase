@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     # OAuth client from Google Cloud (Google Auth Platform -> Clients). Required in production.
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
+    # Days between a user's request to delete their account and the deletion itself;
+    # until then they can cancel it by signing in again.
+    account_deletion_grace_days: int = Field(default=30, ge=1, le=365)
 
     @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
     @classmethod

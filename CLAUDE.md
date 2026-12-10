@@ -98,7 +98,7 @@ LifeBase/
 ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. People's names are not in the code; the UI uses `users.display_name`.
 
 **Common**
-- `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, theme (system / light / dark), onboarding_completed_at (null until the first-visit setup is done), default_avatar (code of a default picture, plain text so codes can be added without migrations; an uploaded image comes in step 4.8; never the provider's photo), deletion_requested_at (step 4.7, PR 2), created_at, updated_at. No passwords.
+- `users`: id, email (unique, stored in lower case), display_name, locale (en / ru), telegram_id (nullable), role (user / admin / assistant), is_active, theme (system / light / dark), onboarding_completed_at (null until the first-visit setup is done), default_avatar (code of a default picture, plain text so codes can be added without migrations; an uploaded image comes in step 4.8; never the provider's photo), deletion_scheduled_at (when a requested account deletion is carried out; null if none), created_at, updated_at. No passwords.
 - `user_sections`: user_id, section (watchlist / workouts), created_at. One row per enabled section; a new user has none (nothing is imposed, sections are chosen in onboarding or later). Changing the list updates `users.updated_at`.
 - `allowed_emails`: email, created_at. Used when the registration mode is `allowlist`.
 - `user_identities`: id, user_id, provider (google / telegram), subject (the provider's user ID), created_at. Unique (provider, subject) and (user_id, provider): one account per provider per user. Deleted together with the user.
@@ -125,7 +125,7 @@ The program is stored in the database, not in code. `seed/` contains a sample pr
 
 ## API
 All paths are under `/api/v1`.
-- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH/DELETE /auth/me` (delete removes the account and all personal data), avatar upload (path decided in step 4.8)
+- Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `POST /auth/me/deletion` (schedules deletion of the account and all personal data after a grace period; confirmed by typing the email in the body, never in the URL), `DELETE /auth/me/deletion` (cancels it), avatar upload (path decided in step 4.8)
 - Watchlists and sharing: `GET/POST /watchlists`, `PATCH/DELETE /watchlists/{id}`, `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}`, `POST /watchlists/{id}/invites`, `POST /invites/{token}/accept`
 - Watchlist entries: `GET/POST /titles` (filtered by `watchlist_id`), `PATCH/DELETE /titles/{id}`, `PUT /titles/{id}/rating`, `GET/POST /genres`, `GET /media/search?q=`
 - Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
@@ -225,9 +225,9 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    4. API client generated from OpenAPI; a snapshot of the schema is committed and CI checks that it and the client match the backend. The client refreshes an expired access token automatically, one refresh at a time, and retries the request. *(done; orval, because openapi-typescript and hey-api do not work with TypeScript 7; TanStack Query for server data)*
    5. Translations en/ru (library chosen at this step), a key-parity test, browser language before login and profile language after; error codes translated. *(done; react-i18next)*
    6. Layout and navigation for phone and desktop (both must look complete: bottom tabs on phones, side menu and multi-column layouts on desktop); light and dark themes through theme variables only; home page as a summary of section cards (placeholders); navigation built from the enabled sections. *(done; Tailwind CSS + shadcn/ui, because the author plans a separate design pass and needs full control over the look; React Router; the theme choice is kept in the browser until step 7 stores it in the profile)*
-   7. Backend profile.
+   7. Backend profile. *(done)*
       1. Theme, onboarding completed, default avatar code, enabled sections (`user_sections`, empty for a new user) in `GET/PATCH /auth/me`. *(done)*
-      2. Account deletion with a grace period: `DELETE /auth/me` (confirmed by typing the email) schedules deletion in 30 days (configurable) and revokes all sessions; signing in again only allows cancelling it (other endpoints answer with an error code); a `manage_users.py` command purges due accounts (run daily on the server, set up in stage 5); a test that all of the user's data is removed.
+      2. Account deletion with a grace period: `POST /auth/me/deletion` (confirmed by typing the email) schedules deletion in `ACCOUNT_DELETION_GRACE_DAYS` (30) days and revokes all sessions; signing in again only allows reading the profile and cancelling (`DELETE /auth/me/deletion`; other endpoints answer `account_pending_deletion`); `manage_users.py purge-deleted` deletes due accounts with all their data; a generic test checks that no table referencing `users` keeps the user's rows. *(done; a POST to a sub-resource instead of `DELETE /auth/me` with a body, which some HTTP clients drop, and the email must not go into the URL)*
    8. Backend avatar upload: size and type limits checked by content, resizing. Files go through a file storage layer: a directory on the server (included in backups) now, an S3-compatible bucket later by configuration. User files never go to the repository; product files (default avatars, illustrations, exercise animations) live in the repository while small.
    9. Web first visit: welcome screen with Google sign-in and a privacy policy notice; a basic privacy policy page in both languages (operator contact from configuration); onboarding after the first sign-in: display name (prefilled from Google, editable), language, theme, avatar, and the available sections with nothing preselected (choosing none is allowed; the home page then suggests enabling sections in the profile). Temporary default avatar pictures until the author's own illustrations are ready.
    10. Web profile: display name, language, theme, avatar (default or upload), enabled sections, sign-out, account deletion with confirmation.
@@ -235,7 +235,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
 5. **Deployment** (spending is agreed with the author in advance).
    1. Choose a VPS and a domain (compare current prices); DNS.
    2. Backend Docker image, web build, Caddy with automatic HTTPS, `docker-compose.yml`.
-   3. Release process with automatic migrations; whether to deploy automatically after a merge is decided here.
+   3. Release process with automatic migrations; whether to deploy automatically after a merge is decided here. A daily scheduled run of `manage_users.py purge-deleted` (carries out due account deletions).
    4. Server hardening: SSH keys only, firewall, automatic security updates.
    5. Production domain in the Google OAuth client (the OAuth app stays in Testing, see Backlog).
    6. Encrypted off-server backups and a tested restore.

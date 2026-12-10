@@ -13,7 +13,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.db import get_session_factory
-from app.services import users
+from app.services import account_deletion, users
 
 # Human-readable explanations of the service error codes (this is a tool for admins,
 # not the portal UI, so plain English text is fine here).
@@ -45,6 +45,10 @@ def _build_parser() -> argparse.ArgumentParser:
     ]:
         commands.add_parser(name, help=text).add_argument("email")
 
+    commands.add_parser(
+        "purge-deleted",
+        help="delete accounts whose requested deletion is due, with all their data",
+    )
     commands.add_parser("list", help="list users")
     commands.add_parser("list-allowed", help="list the email allow-list")
     return parser
@@ -65,11 +69,18 @@ def _run(args: argparse.Namespace, session: Session) -> None:
             print(f"Disabled {user.email}; their open sessions are signed out.")
         case "enable":
             print(f"Enabled {users.set_active(session, args.email, active=True).email}.")
+        case "purge-deleted":
+            emails = account_deletion.purge_due_accounts(session)
+            for email in emails:
+                print(f"Deleted {email}.")
+            print(f"{len(emails)} account(s) deleted.")
         case "list":
             rows = users.list_users(session)
             for user in rows:
                 providers = ",".join(sorted(i.provider.value for i in user.identities)) or "-"
                 state = "active" if user.is_active else "disabled"
+                if user.deletion_scheduled_at is not None:
+                    state += f" (deletion {user.deletion_scheduled_at:%Y-%m-%d})"
                 print(f"{user.email}\t{user.role.value}\t{state}\t{providers}\t{user.display_name}")
             print(f"{len(rows)} user(s).")
         case "list-allowed":
