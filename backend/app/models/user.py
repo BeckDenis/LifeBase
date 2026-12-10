@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy import BigInteger, ForeignKey, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.models.base import Base
@@ -21,6 +21,20 @@ class Role(StrEnum):
 class Locale(StrEnum):
     EN = "en"
     RU = "ru"
+
+
+class Theme(StrEnum):
+    # Follow the device's light or dark setting.
+    SYSTEM = "system"
+    LIGHT = "light"
+    DARK = "dark"
+
+
+class Section(StrEnum):
+    """The portal's sections (mini-apps). Each user enables the ones they use."""
+
+    WATCHLIST = "watchlist"
+    WORKOUTS = "workouts"
 
 
 class Provider(StrEnum):
@@ -46,10 +60,27 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     role: Mapped[Role] = mapped_column(str_enum(Role, "user_role"), default=Role.USER)
     # A disabled user cannot sign in; their data is kept.
     is_active: Mapped[bool] = mapped_column(default=True)
+    theme: Mapped[Theme] = mapped_column(
+        str_enum(Theme, "user_theme"), default=Theme.SYSTEM, server_default=text("'system'")
+    )
+    # When the user finished the first-visit setup; null until then.
+    onboarding_completed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Code of one of the default avatar pictures, which the clients ship. Plain text, not a
+    # CHECK constraint: the set of codes grows without migrations (see DEFAULT_AVATARS).
+    default_avatar: Mapped[str | None] = mapped_column(String(32))
 
     identities: Mapped[list["UserIdentity"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", passive_deletes=True
     )
+    sections: Mapped[list["UserSection"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="UserSection.section"
+    )
+
+    @property
+    def enabled_sections(self) -> list[Section]:
+        """Enabled sections in the order the portal lists them."""
+        enabled = {row.section for row in self.sections}
+        return [section for section in Section if section in enabled]
 
     @validates("email")
     def _normalize_email(self, _key: str, value: str) -> str:
@@ -73,6 +104,17 @@ class UserIdentity(UUIDPrimaryKey, CreatedAt, Base):
     subject: Mapped[str] = mapped_column(String(255))
 
     user: Mapped[User] = relationship(back_populates="identities")
+
+
+class UserSection(CreatedAt, Base):
+    """A section the user has enabled. No row means the section is off."""
+
+    __tablename__ = "user_sections"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    section: Mapped[Section] = mapped_column(str_enum(Section, "user_section"), primary_key=True)
 
 
 class AllowedEmail(Base):

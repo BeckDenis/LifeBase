@@ -1,11 +1,13 @@
 """User data returned by the API."""
 
 import uuid
+from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.models import Locale, Role
+from app.models import Locale, Role, Section, Theme
+from app.services.profile import DefaultAvatar
 from app.services.users import DISPLAY_NAME_MAX_LENGTH
 
 
@@ -19,6 +21,17 @@ class UserResponse(BaseModel):
     display_name: str
     locale: Locale
     role: Role
+    theme: Theme
+    default_avatar: DefaultAvatar | None = Field(
+        description="Code of the chosen default avatar picture; null if none is chosen."
+    )
+    enabled_sections: list[Section] = Field(
+        description="Sections the user has turned on, in the portal's order; may be empty."
+    )
+    onboarding_completed_at: datetime | None = Field(
+        description="When the first-visit setup was finished; null shows the setup."
+    )
+    updated_at: datetime
 
 
 DisplayName = Annotated[
@@ -37,8 +50,27 @@ class ProfileUpdate(BaseModel):
 
     display_name: DisplayName | None = None
     locale: Locale | None = None
+    theme: Theme | None = None
+    default_avatar: DefaultAvatar | None = Field(
+        default=None, description="A default avatar code; null removes the choice."
+    )
+    enabled_sections: list[Section] | None = Field(
+        default=None,
+        max_length=len(Section),
+        description="The complete list of enabled sections; it replaces the current one.",
+    )
+    onboarding_completed: bool | None = Field(
+        default=None, description="true when the first-visit setup is finished."
+    )
 
-    @field_validator("display_name", "locale", mode="before")
+    @field_validator(
+        "display_name",
+        "locale",
+        "theme",
+        "enabled_sections",
+        "onboarding_completed",
+        mode="before",
+    )
     @classmethod
     def _null_is_not_a_value(cls, value: object) -> object:
         # Leaving a field out keeps it; sending null would erase it, which is not allowed.

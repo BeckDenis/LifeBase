@@ -2,7 +2,17 @@
 
 from app.models.auth import AuthSession, ClientType
 from app.models.base import Base
-from app.models.user import AllowedEmail, Locale, Provider, Role, User, UserIdentity
+from app.models.user import (
+    AllowedEmail,
+    Locale,
+    Provider,
+    Role,
+    Section,
+    Theme,
+    User,
+    UserIdentity,
+    UserSection,
+)
 
 __all__ = [
     "AllowedEmail",
@@ -12,6 +22,9 @@ __all__ = [
     "Locale",
     "Provider",
     "Role",
+    "Section",
+    "Theme",
     "User",
     "UserIdentity",
+    "UserSection",
 ]
