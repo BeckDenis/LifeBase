@@ -6,9 +6,9 @@ This document is a map of the project: what each part is responsible for and why
 
 ## 1. Overview
 
-LifeBase is a portal for a small group of users with two sections:
+LifeBase is a portal for personal and shared use. The real deployment serves a small group of people, but the design must scale to thousands of users. Two sections:
 
-- **Watchlist** (shared): movies, series, cartoons, anime with a shared status and personal ratings.
+- **Watchlist** (shared by invitation): users create watchlists of movies, series, cartoons and anime and invite others into them; the status is shared within a watchlist, ratings are personal.
 - **Workouts** (personal): a training program, logged sets, body weight, statistics.
 
 One backend serves every client: a web app (PWA) first, native Android and iOS apps later, and an assistant that changes data from plain-language commands. The interface is bilingual (English and Russian).
@@ -106,7 +106,7 @@ flowchart TB
 
 - **routers/** translate HTTP into function calls: parse and validate input with Pydantic schemas, call a service, return a schema. No business rules here.
 - **services/** hold the rules (for example, the plan shift after a break, the 70% threshold for a completed workout, bulk status changes). They are plain Python and easy to test.
-- **models/** describe tables. Every personal table has `user_id`, and every query for personal data filters by it.
+- **models/** describe tables. Primary keys are UUIDs. Every personal table has `user_id`, and every query for personal data filters by it; shared data (watchlists) is reached only through membership.
 - **core/** provides shared building blocks through FastAPI dependencies: settings (`get_settings`), a database session per request (`get_db`), and later the current user.
 
 Dependencies point downwards only. Using FastAPI's dependency injection means tests can replace settings or the database without touching the code (see `backend/tests/conftest.py`).
@@ -131,7 +131,7 @@ Why SQLite first: zero administration and trivial backups for a handful of users
 - Everything is under `/api/v1`. A breaking change means a new version; installed mobile apps keep working on the old one.
 - The OpenAPI schema is generated from the code (`/docs`) and is the contract for generated clients.
 - Dates are ISO 8601 with a time zone; units are kg, meters and seconds.
-- 🗓️ Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend checks the allow-list (users added by a script) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
+- 🗓️ Authentication: users sign in with Google (OpenID Connect); the portal stores no passwords. After Google confirms the identity, the backend applies the registration mode from configuration (`allowlist` by default, `invite` or `open`) and issues its own session: a short-lived access token and a revocable refresh token (stored as a hash). The web gets them in httpOnly, Secure, SameSite cookies; mobile clients will get them in the response body. Telegram sign-in is planned through the same protocol.
 
 ```mermaid
 sequenceDiagram
@@ -144,11 +144,12 @@ sequenceDiagram
     G-->>B: redirect with a one-time code
     B->>API: GET /auth/google/callback?code=...
     API->>G: exchange code, verify ID token
-    API->>API: email on the allow-list? user active?
+    API->>API: allowed by the registration mode? user active?
     API-->>B: session cookies (access + refresh)
 ```
 
-- 🗓️ Ready for mobile apps: all logic is in the API, auth sessions record the client type, personal tables have `updated_at` for future offline sync, and the OpenAPI schema is kept clean for generated Kotlin and Swift clients.
+- 🗓️ Ready for mobile apps: all logic is in the API, auth sessions record the client type, UUID keys and `updated_at` allow future offline sync, and the OpenAPI schema is kept clean for generated Kotlin and Swift clients.
+- 🗓️ Ready to scale: the backend keeps no state in process memory (sessions and counters live in the database), so several instances can run behind the proxy; lists are paginated and queried through indexes.
 
 ## 5. Two languages
 
@@ -189,7 +190,8 @@ Supporting decisions: CI has read-only permissions and pins third-party actions 
 
 ## 7. Security and privacy
 
-- No public sign-up and no own passwords: users sign in with Google, and only emails added by a script are allowed. Disabling a user revokes all their sessions. 🗓️
+- No own passwords: users sign in with Google. Registration is configurable (`allowlist`, `invite`, `open`) and closed by default; the first admin is created by a script. Disabling a user revokes all their sessions. 🗓️
+- Shared watchlists are visible only to their members; invites are one-time, expire and are stored as hashes. 🗓️
 - Personal data is isolated by `user_id`, and tests verify that one user cannot read another user's data. 🗓️
 - Secrets exist only in the server environment and in GitHub Actions secrets; clients contain none. A leaked secret is rotated, not just deleted from history.
 - Real data lives only in the server database and in `private/` for import; examples, tests and screenshots use made-up data from `seed/`.
@@ -200,7 +202,7 @@ The full list of rules is in [CLAUDE.md](../CLAUDE.md#security-and-privacy).
 
 ## 8. Deployment 🗓️
 
-One VPS running Docker Compose: the backend container, the web app's static files and Caddy as a reverse proxy with automatic HTTPS. Configuration comes from environment variables on the server. There are no microservices, queues or orchestrators: for a small group of users they would add operational cost without benefit. If the load ever requires it, the first steps are PostgreSQL and a second backend container behind the same proxy.
+One VPS running Docker Compose: the backend container, the web app's static files and Caddy as a reverse proxy with automatic HTTPS. Configuration comes from environment variables on the server. There are no microservices, queues or orchestrators: one backend serves thousands of users, and these would add operational cost without benefit. The server is sized for the real small group; if the load ever grows, the steps are PostgreSQL and more backend containers behind the same proxy, which the stateless backend allows.
 
 ## 9. Key decisions
 
@@ -211,6 +213,9 @@ One VPS running Docker Compose: the backend container, the web app's static file
 | SQLite first, PostgreSQL later | PostgreSQL from day one | No administration for a few users; the switch is a configuration change |
 | One versioned API for all clients | Separate backends per client | Business logic in one place; clients stay thin |
 | Sign-in with Google (OpenID Connect), own sessions | Own passwords; hosted auth services (Firebase Auth, Auth0) | No passwords to hash, reset or protect from brute force; a standard protocol that Telegram also supports; no third-party service holding the user list |
+| Designed for thousands of users, hosted for a few | Design only for the small group | A portfolio project must show code that scales; hosting costs stay matched to real use |
+| UUID primary keys | Auto-increment integers | Clients (offline PWA, mobile apps) can create records without the server; IDs do not reveal record counts |
+| Watchlists owned by a user, shared by invitation; registration mode in configuration | One watchlist for all users; no sign-up at all | Works both for a closed group and for many unrelated users; the real deployment stays closed |
 | Website first, native apps later | Web and apps in parallel | One client at a time; the API is designed for apps from the start, so they need no backend rewrite |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | Monorepo | One repository per client | Shared history, one CI, API and clients change together |
