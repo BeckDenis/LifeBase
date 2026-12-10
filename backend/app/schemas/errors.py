@@ -42,6 +42,8 @@ class ErrorCode(StrEnum):
     ACCOUNT_DISABLED = "account_disabled"
     # The email belongs to a user linked to another Google account.
     ACCOUNT_CONFLICT = "account_conflict"
+    # A request that changes data with session cookies did not come from our site.
+    CSRF_FAILED = "csrf_failed"
 
 
 class ErrorDetail(BaseModel):

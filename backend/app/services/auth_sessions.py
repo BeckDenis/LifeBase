@@ -3,7 +3,7 @@
 A session gives a client two tokens:
 - an access token: a short-lived signed JWT sent with every request;
 - a refresh token: a long-lived random string used to get new access tokens
-  (POST /auth/refresh, roadmap stage 3, step 8). Only its SHA-256 hash is stored.
+  (POST /auth/refresh); it is replaced on every use. Only its SHA-256 hash is stored.
 
 Every request checks the signature and also the session row, so signing out or
 disabling a user takes effect immediately, not when the access token expires. The
@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 
 import jwt
 from pydantic import SecretStr
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.models import AuthSession, ClientType, User
@@ -123,3 +123,72 @@ def revoke_user_sessions(session: Session, user_id: uuid.UUID) -> int:
         .execution_options(synchronize_session="fetch")
     )
     return result.rowcount  # type: ignore[attr-defined, no-any-return]  # CursorResult
+
+
+@dataclass(frozen=True)
+class RefreshedSession:
+    client: ClientType
+    tokens: IssuedTokens
+
+
+def _find_by_refresh_token(session: Session, refresh_token: str) -> AuthSession | None:
+    token_hash = hash_token(refresh_token)
+    return session.scalars(
+        select(AuthSession).where(AuthSession.refresh_token_hash == token_hash)
+    ).one_or_none()
+
+
+def refresh(session: Session, refresh_token: str, secret_key: SecretStr) -> RefreshedSession:
+    """Exchange a refresh token for new tokens (rotation). Does not commit.
+
+    The presented token stops working. Presenting an already replaced token means a
+    copy exists somewhere else, so the session is revoked (the caller commits that
+    revocation and answers 401).
+    """
+    now = utc_now()
+    auth_session = _find_by_refresh_token(session, refresh_token)
+    if auth_session is None:
+        reused = session.scalars(
+            select(AuthSession).where(
+                AuthSession.previous_refresh_token_hash == hash_token(refresh_token)
+            )
+        ).one_or_none()
+        if reused is not None and reused.revoked_at is None:
+            reused.revoked_at = now
+            session.flush()
+        raise InvalidTokenError
+    if (
+        auth_session.revoked_at is not None
+        or auth_session.expires_at <= now
+        or not auth_session.user.is_active
+    ):
+        raise InvalidTokenError
+
+    new_refresh_token = secrets.token_urlsafe(32)
+    auth_session.previous_refresh_token_hash = auth_session.refresh_token_hash
+    auth_session.refresh_token_hash = hash_token(new_refresh_token)
+    # Sliding expiry: an active user stays signed in.
+    auth_session.expires_at = now + REFRESH_TOKEN_TTL
+    session.flush()
+    access_token, access_expires_at = _encode_access_token(auth_session, secret_key, now)
+    return RefreshedSession(
+        client=auth_session.client,
+        tokens=IssuedTokens(
+            session_id=auth_session.id,
+            access_token=access_token,
+            access_expires_at=access_expires_at,
+            refresh_token=new_refresh_token,
+            refresh_expires_at=auth_session.expires_at,
+        ),
+    )
+
+
+def revoke(session: Session, refresh_token: str) -> None:
+    """Sign out: end the session this refresh token belongs to. Does not commit.
+
+    Unknown or already ended sessions are ignored, so signing out never fails.
+    """
+    auth_session = _find_by_refresh_token(session, refresh_token)
+    if auth_session is not None and auth_session.revoked_at is None:
+        auth_session.revoked_at = utc_now()
+        session.flush()
