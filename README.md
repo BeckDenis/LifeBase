@@ -79,7 +79,7 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (coming with the first fea
 ## Roadmap
 
 - [x] Stack selection and architecture design
-- [ ] Backend skeleton: FastAPI, database, migrations, tests, CI *(in progress)*
+- [x] Backend skeleton: FastAPI, database, migrations, tests, CI
 - [ ] Authentication and users
 - [ ] Watchlist: backend and web
 - [ ] Workouts: program, sets, statistics
@@ -92,7 +92,55 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) (coming with the first fea
 
 ## Getting started
 
-Local setup instructions will be added once the backend skeleton is complete.
+Requirements: [Git](https://git-scm.com/) and [Python 3.14](https://www.python.org/downloads/) (3.12 is the minimum). Commands are for Windows PowerShell and run from the repository root; Linux/macOS commands are below.
+
+```powershell
+# 1. Get the code
+git clone https://github.com/BeckDenis/LifeBase.git
+cd LifeBase
+
+# 2. Virtual environment and dependencies
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+
+# 3. Git hooks (secret scan, lint, tests before push)
+.\.venv\Scripts\python.exe -m pre_commit install
+
+# 4. Optional: local settings (the defaults work without it)
+Copy-Item .env.example .env
+
+# 5. Create the local database (SQLite in data/)
+.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+
+# 6. Run the tests
+.\.venv\Scripts\python.exe -m pytest backend
+
+# 7. Start the server (Ctrl+C to stop)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
+```
+
+Then open:
+- http://127.0.0.1:8000/api/v1/health — should return `{"status":"ok","app":"LifeBase"}`
+- http://127.0.0.1:8000/docs — interactive API documentation
+
+<details>
+<summary>Linux / macOS</summary>
+
+```bash
+git clone https://github.com/BeckDenis/LifeBase.git && cd LifeBase
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements-dev.txt
+.venv/bin/python -m pre_commit install
+cp .env.example .env  # optional
+.venv/bin/python -m alembic -c backend/alembic.ini upgrade head
+.venv/bin/python -m pytest backend
+.venv/bin/python -m uvicorn app.main:app --app-dir backend --reload
+```
+</details>
+
+Useful commands:
+- All checks on all files: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
+- New migration after changing models: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "description"`
 
 ## Repository layout
 

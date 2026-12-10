@@ -79,7 +79,7 @@ flowchart LR
 ## Дорожная карта
 
 - [x] Выбор стека и проектирование архитектуры
-- [ ] Скелет бэкенда: FastAPI, БД, миграции, тесты, CI *(в работе)*
+- [x] Скелет бэкенда: FastAPI, БД, миграции, тесты, CI
 - [ ] Авторизация и пользователи
 - [ ] Киносписок: бэкенд и веб
 - [ ] Тренировки: программа, подходы, статистика
@@ -92,7 +92,55 @@ flowchart LR
 
 ## Запуск
 
-Инструкция по локальному запуску появится, когда будет готов скелет бэкенда.
+Нужны [Git](https://git-scm.com/) и [Python 3.14](https://www.python.org/downloads/) (минимум 3.12). Команды для Windows PowerShell, выполняются из корня репозитория; команды для Linux/macOS ниже.
+
+```powershell
+# 1. Получить код
+git clone https://github.com/BeckDenis/LifeBase.git
+cd LifeBase
+
+# 2. Виртуальное окружение и зависимости
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt
+
+# 3. Git-хуки (поиск секретов, линтер, тесты перед push)
+.\.venv\Scripts\python.exe -m pre_commit install
+
+# 4. Необязательно: локальные настройки (без них работают значения по умолчанию)
+Copy-Item .env.example .env
+
+# 5. Создать локальную базу (SQLite в папке data/)
+.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini upgrade head
+
+# 6. Запустить тесты
+.\.venv\Scripts\python.exe -m pytest backend
+
+# 7. Запустить сервер (остановить: Ctrl+C)
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --app-dir backend --reload
+```
+
+Затем откройте:
+- http://127.0.0.1:8000/api/v1/health — должен вернуться `{"status":"ok","app":"LifeBase"}`
+- http://127.0.0.1:8000/docs — интерактивная документация API
+
+<details>
+<summary>Linux / macOS</summary>
+
+```bash
+git clone https://github.com/BeckDenis/LifeBase.git && cd LifeBase
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements-dev.txt
+.venv/bin/python -m pre_commit install
+cp .env.example .env  # необязательно
+.venv/bin/python -m alembic -c backend/alembic.ini upgrade head
+.venv/bin/python -m pytest backend
+.venv/bin/python -m uvicorn app.main:app --app-dir backend --reload
+```
+</details>
+
+Полезные команды:
+- Все проверки по всем файлам: `.\.venv\Scripts\python.exe -m pre_commit run --all-files`
+- Новая миграция после изменения моделей: `.\.venv\Scripts\python.exe -m alembic -c backend\alembic.ini revision --autogenerate -m "описание"`
 
 ## Структура репозитория
 
