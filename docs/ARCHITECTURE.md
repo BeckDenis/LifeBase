@@ -118,6 +118,8 @@ Dependencies point downwards only. Using FastAPI's dependency injection means te
 
 `backend/app/core/config.py` defines a `Settings` class (pydantic-settings). Values come from environment variables or the `.env` file; the code only has safe development defaults. `.env.example` documents every variable with made-up values, and a test checks that it matches `Settings` exactly.
 
+Secrets (`SECRET_KEY`, `GOOGLE_CLIENT_SECRET`) have no defaults and are hidden in logs. With `APP_ENV=production` the settings refuse to load unless every security setting is present and strong enough (secret key length, Google client, an `https://` public URL), so a misconfigured server fails at start instead of running insecurely.
+
 Why: the same code runs on a laptop, in CI and on the server, and nothing environment-specific (addresses, secrets, names) is ever committed.
 
 ### 4.3 Database and migrations
