@@ -179,3 +179,9 @@ The assistant acts through the same API under a separate account (`role = assist
 10. Native iOS app.
 11. New sections.
 12. Publication: README with screenshots, demo version, architecture diagram.
+
+## Backlog (technical debt and deferred improvements)
+Items that are not part of a roadmap stage. At the start of each stage, and whenever an item's trigger is met, Claude reviews this list and proposes the due items to the author (one small PR each). When an item is done, remove it from this list in the same PR.
+- **httpx2 for the test client.** Pytest shows `StarletteDeprecationWarning: Using httpx with starlette.testclient is deprecated; install httpx2 instead`. Check the Starlette/FastAPI docs for the recommended replacement and switch `backend/requirements-dev.txt`. Trigger: before the warning becomes an error (a Starlette/FastAPI major update, or a Dependabot PR that breaks tests), or at the latest before stage 4.
+- **Test coverage.** Add `pytest-cov`, report coverage in CI and fail below a threshold set just under the current value. Trigger: when real business logic appears (stage 3, authentication).
+- **Type checking.** Add mypy or pyright for `backend/app` as a pre-commit hook and CI step, fix the findings. Trigger: stage 3 or when the backend grows beyond the skeleton.
