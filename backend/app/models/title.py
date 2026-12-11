@@ -13,6 +13,8 @@ from app.models.base import Base
 from app.models.common import Timestamps, UUIDPrimaryKey, str_enum
 
 TITLE_MAX_LENGTH = 300
+# A TMDB image path such as "/abc123.jpg"; clients build the image address and size.
+POSTER_PATH_PATTERN = r"^/[A-Za-z0-9_-]{1,100}\.(jpg|png|svg)$"
 NOTE_MAX_LENGTH = 2000
 LABEL_NAME_MAX_LENGTH = 50
 GENRE_NAME_MAX_LENGTH = 50

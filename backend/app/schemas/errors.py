@@ -98,6 +98,8 @@ class ErrorCode(StrEnum):
     LABEL_ALREADY_EXISTS = "label_already_exists"
     # The watchlist has as many labels as allowed.
     LABEL_LIMIT_REACHED = "label_limit_reached"
+    # Title search is not configured on this server, or TMDB did not answer.
+    MEDIA_SEARCH_UNAVAILABLE = "media_search_unavailable"
 
 
 class ErrorDetail(BaseModel):

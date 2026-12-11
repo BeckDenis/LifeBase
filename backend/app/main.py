@@ -17,6 +17,7 @@ from app.routers import (
     health,
     invites,
     labels,
+    media,
     titles,
     watchlists,
 )
@@ -42,6 +43,7 @@ PROTECTED_ROUTERS: list[APIRouter] = [
     invites.router,
     titles.router,
     labels.router,
+    media.router,
 ]
 
 

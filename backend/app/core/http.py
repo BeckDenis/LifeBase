@@ -1,4 +1,4 @@
-"""Outgoing HTTP requests (Google sign-in, later TMDB). Tests replace the client."""
+"""Outgoing HTTP requests (Google sign-in, TMDB). Tests replace the client."""
 
 from collections.abc import Iterator
 
