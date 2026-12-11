@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   removeTitleRating,
@@ -34,13 +34,13 @@ import {
   draftOf,
   isEpisodic,
   localToday,
+  toggle,
   type EntryDraft,
 } from './draft'
 import { Score } from './EntryCard'
+import { Field, Group, ToggleChip } from './formParts'
+import { posterUrl } from './posters'
 import { RatingPicker } from './RatingPicker'
-
-/** TMDB serves posters in fixed widths; this one is sharp on phones at 2x. */
-const POSTER_URL = 'https://image.tmdb.org/t/p/w342'
 
 interface Props {
   entry: TitleResponse | null
@@ -64,60 +64,6 @@ export function EntrySheet({ entry, onClose }: Props) {
       </DialogContent>
     </Dialog>
   )
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {label}
-      </span>
-      {children}
-    </label>
-  )
-}
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="space-y-1.5">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        {label}
-      </p>
-      {children}
-    </div>
-  )
-}
-
-function ToggleChip({
-  pressed,
-  className,
-  onClick,
-  children,
-}: {
-  pressed: boolean
-  className: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      onClick={onClick}
-      className={cn(
-        'min-h-8 rounded-full px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-        pressed
-          ? className
-          : 'border border-border text-foreground hover:bg-muted',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function toggle(list: string[], id: string): string[] {
-  return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
 }
 
 function EntryForm({
@@ -198,7 +144,7 @@ function EntryForm({
       <div className="flex gap-4 p-4 pr-12">
         {entry.poster_path ? (
           <img
-            src={`${POSTER_URL}${entry.poster_path}`}
+            src={posterUrl(entry.poster_path, 'w342')}
             alt={t('entries.sheet.poster', { title: entry.title })}
             referrerPolicy="no-referrer"
             className="aspect-[2/3] w-24 shrink-0 rounded-lg bg-muted object-cover"

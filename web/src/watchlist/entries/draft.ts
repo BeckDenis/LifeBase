@@ -103,3 +103,8 @@ export function changesOf(
   }
   return changes
 }
+
+/** Adds the ID to the list, or removes it when it is there. */
+export function toggle(list: string[], id: string): string[] {
+  return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
+}

@@ -2,6 +2,7 @@ import type {
   CreatedInviteResponse,
   InvitePreview,
   LabelResponse,
+  MediaSearchResult,
   MemberResponse,
   RatingResponse,
   TitleResponse,
@@ -64,6 +65,8 @@ export interface FakeWatchlistData {
   labels?: LabelResponse[]
   /** Everyone's ratings by entry ID, for the entry sheet. */
   ratings?: Record<string, RatingResponse[]>
+  /** What the TMDB search finds. */
+  media?: MediaSearchResult[]
 }
 
 function page<T>(items: T[]) {
@@ -81,8 +84,9 @@ export function fakeWatchlists(
   const previews = data.previews ?? {}
   const titles = fakeTitles(
     [...(data.titles ?? [])],
-    data.labels ?? [],
+    [...(data.labels ?? [])],
     data.ratings,
+    data.media,
   )
 
   return ({ method, path, body }) => {
