@@ -327,3 +327,251 @@ def test_purging_the_owner_passes_shared_watchlists_on_and_deletes_the_rest(
         client.get(f"{WATCHLISTS}/{others['id']}", headers=user_b.headers).json()["member_count"]
         == 1
     )
+
+
+# --- Members: list, leave, remove, transfer ------------------------------------------
+
+
+def members_url(watchlist_id: str) -> str:
+    return f"{WATCHLISTS}/{watchlist_id}/members"
+
+
+def test_members_see_each_others_name_nickname_avatar_and_role_but_not_email(
+    client: TestClient,
+    db_session: Session,
+    user_a: SignedInUser,
+    sign_in: Callable[..., SignedInUser],
+) -> None:
+    member = sign_in(
+        "member@example.test", "Member", username="demo_member", default_avatar="avatar_03"
+    )
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], member)
+
+    response = client.get(members_url(shared["id"]), headers=member.headers)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 2
+    owner, joined = body["items"]
+    assert (owner["user_id"], owner["role"]) == (str(user_a.user.id), "owner")
+    assert joined == {
+        "user_id": str(member.user.id),
+        "display_name": "Member",
+        "username": "demo_member",
+        "default_avatar": "avatar_03",
+        "avatar_url": None,
+        "role": "member",
+        "joined_at": joined["joined_at"],
+    }
+    assert "example.test" not in response.text
+
+
+def test_members_list_is_paginated(
+    client: TestClient, db_session: Session, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+
+    body = client.get(
+        members_url(shared["id"]), params={"limit": 1, "offset": 1}, headers=user_a.headers
+    ).json()
+
+    assert [item["user_id"] for item in body["items"]] == [str(user_b.user.id)]
+    assert body["total"] == 2
+
+
+def test_a_member_leaves(
+    client: TestClient, db_session: Session, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+
+    response = client.delete(
+        f"{members_url(shared['id'])}/{user_b.user.id}", headers=user_b.headers
+    )
+
+    assert response.status_code == 204
+    assert role_of(db_session, shared["id"], user_b) is None
+    assert client.get(f"{WATCHLISTS}/{shared['id']}", headers=user_b.headers).status_code == 404
+
+
+def test_the_owner_leaving_through_the_api_passes_the_watchlist_on(
+    client: TestClient, db_session: Session, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+
+    response = client.delete(
+        f"{members_url(shared['id'])}/{user_a.user.id}", headers=user_a.headers
+    )
+
+    assert response.status_code == 204
+    assert role_of(db_session, shared["id"], user_b) == "owner"
+    assert (
+        client.get(f"{WATCHLISTS}/{shared['id']}", headers=user_b.headers).json()["my_role"]
+        == "owner"
+    )
+
+
+def test_the_owner_removes_a_member(
+    client: TestClient, db_session: Session, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+
+    response = client.delete(
+        f"{members_url(shared['id'])}/{user_b.user.id}", headers=user_a.headers
+    )
+
+    assert response.status_code == 204
+    assert role_of(db_session, shared["id"], user_b) is None
+    assert role_of(db_session, shared["id"], user_a) == "owner"
+
+
+def test_a_member_may_not_remove_others(
+    client: TestClient,
+    db_session: Session,
+    user_a: SignedInUser,
+    user_b: SignedInUser,
+    sign_in: Callable[..., SignedInUser],
+) -> None:
+    other = sign_in("other@example.test")
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+    add_member(db_session, shared["id"], other)
+
+    for target in (other, user_a):
+        response = client.delete(
+            f"{members_url(shared['id'])}/{target.user.id}", headers=user_b.headers
+        )
+        assert response.status_code == 403
+        assert response.json()["error"]["code"] == "watchlist_owner_only"
+    assert role_of(db_session, shared["id"], other) == "member"
+    assert role_of(db_session, shared["id"], user_a) == "owner"
+
+
+def test_removing_someone_who_is_not_a_member(
+    client: TestClient, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+
+    response = client.delete(
+        f"{members_url(shared['id'])}/{user_b.user.id}", headers=user_a.headers
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "watchlist_member_not_found"
+
+
+@pytest.mark.parametrize("action", ["list", "leave", "remove", "transfer"])
+def test_non_members_cannot_reach_the_people_of_a_watchlist(
+    client: TestClient,
+    db_session: Session,
+    user_a: SignedInUser,
+    user_b: SignedInUser,
+    sign_in: Callable[..., SignedInUser],
+    action: str,
+) -> None:
+    member = sign_in("member@example.test")
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], member)
+    url = members_url(shared["id"])
+    requests = {
+        "list": lambda: client.get(url, headers=user_b.headers),
+        "leave": lambda: client.delete(f"{url}/{user_b.user.id}", headers=user_b.headers),
+        "remove": lambda: client.delete(f"{url}/{member.user.id}", headers=user_b.headers),
+        "transfer": lambda: client.put(
+            f"{WATCHLISTS}/{shared['id']}/owner",
+            json={"user_id": str(user_b.user.id)},
+            headers=user_b.headers,
+        ),
+    }
+
+    response = requests[action]()
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "watchlist_not_found"
+    assert role_of(db_session, shared["id"], member) == "member"
+    assert role_of(db_session, shared["id"], user_a) == "owner"
+
+
+def test_the_owner_transfers_ownership_and_stays_as_a_member(
+    client: TestClient, db_session: Session, user_a: SignedInUser, user_b: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+
+    response = client.put(
+        f"{WATCHLISTS}/{shared['id']}/owner",
+        json={"user_id": str(user_b.user.id)},
+        headers=user_a.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["my_role"] == "member"
+    watchlist = reload_watchlist(db_session, shared["id"])
+    assert watchlist is not None and watchlist.owner_id == user_b.user.id
+    assert role_of(db_session, shared["id"], user_b) == "owner"
+    assert role_of(db_session, shared["id"], user_a) == "member"
+
+
+def test_transfer_to_the_owner_themselves_changes_nothing(
+    client: TestClient, user_a: SignedInUser
+) -> None:
+    shared = create(client, user_a)
+
+    response = client.put(
+        f"{WATCHLISTS}/{shared['id']}/owner",
+        json={"user_id": str(user_a.user.id)},
+        headers=user_a.headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["my_role"] == "owner"
+
+
+def test_transfer_only_by_the_owner_and_only_to_a_member(
+    client: TestClient,
+    db_session: Session,
+    user_a: SignedInUser,
+    user_b: SignedInUser,
+    sign_in: Callable[..., SignedInUser],
+) -> None:
+    stranger = sign_in("stranger@example.test")
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+    url = f"{WATCHLISTS}/{shared['id']}/owner"
+
+    by_member = client.put(url, json={"user_id": str(user_b.user.id)}, headers=user_b.headers)
+    to_stranger = client.put(url, json={"user_id": str(stranger.user.id)}, headers=user_a.headers)
+
+    assert by_member.status_code == 403
+    assert by_member.json()["error"]["code"] == "watchlist_owner_only"
+    assert to_stranger.status_code == 404
+    assert to_stranger.json()["error"]["code"] == "watchlist_member_not_found"
+    assert role_of(db_session, shared["id"], user_a) == "owner"
+
+
+def test_transfer_respects_the_new_owners_limit(
+    client: TestClient,
+    db_session: Session,
+    user_a: SignedInUser,
+    user_b: SignedInUser,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MAX_WATCHLISTS_PER_OWNER", "1")
+    get_settings.cache_clear()
+    shared = create(client, user_a)
+    add_member(db_session, shared["id"], user_b)
+    create(client, user_b, "B's own")
+
+    response = client.put(
+        f"{WATCHLISTS}/{shared['id']}/owner",
+        json={"user_id": str(user_b.user.id)},
+        headers=user_a.headers,
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "watchlist_limit_reached"
+    assert role_of(db_session, shared["id"], user_a) == "owner"

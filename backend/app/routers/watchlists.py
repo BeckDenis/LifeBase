@@ -1,4 +1,4 @@
-"""Watchlists: create, list, rename, delete. Only members can reach a watchlist."""
+"""Watchlists and their people. Only members can reach a watchlist."""
 
 import uuid
 from typing import Annotated, Any
@@ -14,16 +14,23 @@ from app.models import WatchlistMember, WatchlistRole
 from app.schemas.errors import ErrorCode, ErrorResponse
 from app.schemas.pagination import Pagination
 from app.schemas.watchlists import (
+    MemberPage,
+    MemberResponse,
+    OwnerTransfer,
     WatchlistCreate,
     WatchlistPage,
     WatchlistResponse,
     WatchlistUpdate,
 )
 from app.services.watchlists import (
+    MemberNotFoundError,
     WatchlistLimitError,
     create_watchlist,
     get_membership,
+    leave_watchlist,
+    list_members,
     list_watchlists,
+    transfer_ownership,
     view_of,
 )
 
@@ -37,6 +44,19 @@ NOT_FOUND_RESPONSE: dict[int | str, dict[str, Any]] = {
 }
 OWNER_ONLY_RESPONSE: dict[int | str, dict[str, Any]] = {
     403: {"model": ErrorResponse, "description": "Not the owner (code: watchlist_owner_only)"}
+}
+MEMBER_NOT_FOUND_RESPONSE: dict[int | str, dict[str, Any]] = {
+    404: {
+        "model": ErrorResponse,
+        "description": "No such watchlist, or not a member (code: watchlist_not_found); "
+        "the person is not a member (code: watchlist_member_not_found)",
+    }
+}
+LIMIT_RESPONSE: dict[int | str, dict[str, Any]] = {
+    409: {
+        "model": ErrorResponse,
+        "description": "Owns the most watchlists allowed (code: watchlist_limit_reached)",
+    }
 }
 
 
@@ -77,12 +97,7 @@ def list_my_watchlists(
     response_model=WatchlistResponse,
     status_code=201,
     operation_id="create_watchlist",
-    responses={
-        409: {
-            "model": ErrorResponse,
-            "description": "Owns the most watchlists allowed (code: watchlist_limit_reached)",
-        }
-    },
+    responses=LIMIT_RESPONSE,
 )
 def create_my_watchlist(
     body: WatchlistCreate,
@@ -139,3 +154,77 @@ def delete_watchlist(membership: Membership, db: Annotated[Session, Depends(get_
     db.delete(membership.watchlist)
     db.commit()
     return Response(status_code=204)
+
+
+@router.get(
+    "/{watchlist_id}/members",
+    response_model=MemberPage,
+    operation_id="list_watchlist_members",
+    responses=NOT_FOUND_RESPONSE,
+)
+def list_watchlist_members(
+    membership: Membership, page: Pagination, db: Annotated[Session, Depends(get_db)]
+) -> MemberPage:
+    """The people in the watchlist in the order they joined: name, nickname, avatar, role."""
+    members, total = list_members(db, membership.watchlist_id, limit=page.limit, offset=page.offset)
+    return MemberPage(
+        items=[MemberResponse.of(member, user) for member, user in members],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.delete(
+    "/{watchlist_id}/members/{user_id}",
+    status_code=204,
+    operation_id="remove_watchlist_member",
+    responses={**MEMBER_NOT_FOUND_RESPONSE, **OWNER_ONLY_RESPONSE},
+)
+def remove_watchlist_member(
+    user_id: uuid.UUID, membership: Membership, db: Annotated[Session, Depends(get_db)]
+) -> Response:
+    """Leave the watchlist (your own user ID) or remove a member (owner only).
+
+    When the owner leaves, the longest-standing member becomes the owner; when the last
+    member leaves, the watchlist is deleted with everything in it.
+    """
+    if user_id != membership.user_id:
+        _require_owner(membership)
+        if get_membership(db, membership.watchlist_id, user_id) is None:
+            raise ApiError(404, ErrorCode.WATCHLIST_MEMBER_NOT_FOUND)
+    leave_watchlist(db, membership.watchlist, user_id)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.put(
+    "/{watchlist_id}/owner",
+    response_model=WatchlistResponse,
+    operation_id="transfer_watchlist_ownership",
+    responses={**MEMBER_NOT_FOUND_RESPONSE, **OWNER_ONLY_RESPONSE, **LIMIT_RESPONSE},
+)
+def transfer_watchlist_ownership(
+    body: OwnerTransfer,
+    membership: Membership,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> WatchlistResponse:
+    """Hand the watchlist to another member (owner only); you stay in it as a member.
+
+    The new owner must have room under their limit of owned watchlists.
+    """
+    _require_owner(membership)
+    try:
+        transfer_ownership(
+            db,
+            membership.watchlist,
+            body.user_id,
+            max_owned=settings.max_watchlists_per_owner,
+        )
+    except MemberNotFoundError:
+        raise ApiError(404, ErrorCode.WATCHLIST_MEMBER_NOT_FOUND) from None
+    except WatchlistLimitError:
+        raise ApiError(409, ErrorCode.WATCHLIST_LIMIT_REACHED) from None
+    db.commit()
+    return WatchlistResponse.of(view_of(db, membership))

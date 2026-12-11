@@ -19,6 +19,10 @@ class WatchlistLimitError(Exception):
     """The user already owns as many watchlists as the settings allow."""
 
 
+class MemberNotFoundError(Exception):
+    """The person is not a member of the watchlist."""
+
+
 @dataclass(frozen=True)
 class WatchlistView:
     """A watchlist as one of its members sees it."""
@@ -51,15 +55,19 @@ def view_of(session: Session, membership: WatchlistMember) -> WatchlistView:
     )
 
 
-def create_watchlist(session: Session, owner: User, name: str, *, max_owned: int) -> WatchlistView:
+def _check_owner_limit(session: Session, user_id: uuid.UUID, max_owned: int) -> None:
     owned = (
         session.scalar(
-            select(func.count()).select_from(Watchlist).where(Watchlist.owner_id == owner.id)
+            select(func.count()).select_from(Watchlist).where(Watchlist.owner_id == user_id)
         )
         or 0
     )
     if owned >= max_owned:
         raise WatchlistLimitError
+
+
+def create_watchlist(session: Session, owner: User, name: str, *, max_owned: int) -> WatchlistView:
+    _check_owner_limit(session, owner.id, max_owned)
     watchlist = Watchlist(owner_id=owner.id, name=name)
     watchlist.members.append(WatchlistMember(user_id=owner.id, role=WatchlistRole.OWNER))
     session.add(watchlist)
@@ -131,3 +139,41 @@ def hand_over_watchlists(session: Session, user: User) -> None:
     owned = session.scalars(select(Watchlist).where(Watchlist.owner_id == user.id)).all()
     for watchlist in owned:
         leave_watchlist(session, watchlist, user.id)
+
+
+def list_members(
+    session: Session, watchlist_id: uuid.UUID, *, limit: int, offset: int
+) -> tuple[list[tuple[WatchlistMember, User]], int]:
+    """The people in a watchlist in the order they joined, and how many there are."""
+    rows = session.execute(
+        select(WatchlistMember, User)
+        .join(User, User.id == WatchlistMember.user_id)
+        .where(WatchlistMember.watchlist_id == watchlist_id)
+        .order_by(WatchlistMember.created_at, WatchlistMember.user_id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    members = [(membership, user) for membership, user in rows]
+    return members, _member_count(session, watchlist_id)
+
+
+def transfer_ownership(
+    session: Session, watchlist: Watchlist, new_owner_id: uuid.UUID, *, max_owned: int
+) -> None:
+    """Make another member the owner; the previous owner stays as a member.
+
+    The new owner's limit of owned watchlists applies, as if they created one. Handing
+    the watchlist to the current owner changes nothing.
+    """
+    new_owner = get_membership(session, watchlist.id, new_owner_id)
+    if new_owner is None:
+        raise MemberNotFoundError
+    if new_owner.role == WatchlistRole.OWNER:
+        return
+    _check_owner_limit(session, new_owner_id, max_owned)
+    previous = get_membership(session, watchlist.id, watchlist.owner_id)
+    if previous is not None:
+        previous.role = WatchlistRole.MEMBER
+    new_owner.role = WatchlistRole.OWNER
+    watchlist.owner_id = new_owner_id
+    session.flush()
