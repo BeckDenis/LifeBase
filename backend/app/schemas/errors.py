@@ -27,6 +27,9 @@ class ErrorCode(StrEnum):
     INTERNAL_ERROR = "internal_error"
     # The server is up, but something it needs (the database) does not answer.
     SERVICE_UNAVAILABLE = "service_unavailable"
+    # Too many requests in a short time; the Retry-After header says how many seconds
+    # to wait. Sign-in redirects to the site with ?sign_in_error=rate_limited instead.
+    RATE_LIMITED = "rate_limited"
     # Any other HTTP error that has no dedicated code yet.
     HTTP_ERROR = "http_error"
 

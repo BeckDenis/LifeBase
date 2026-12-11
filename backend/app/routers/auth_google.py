@@ -18,6 +18,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
 from app.core.http import get_http_client
+from app.core.rate_limiting import within_limit_per_client
 from app.core.security import delete_cookie, read_cookie, set_cookie, set_session_cookies
 from app.models import ClientType, Provider
 from app.schemas.errors import ErrorCode, ErrorResponse
@@ -33,6 +34,8 @@ router = APIRouter(prefix="/auth/google", tags=["auth"])
 FLOW_COOKIE = "google_sign_in"
 # Where the browser lands after signing in: the web app.
 AFTER_SIGN_IN_PATH = "/"
+# Rate-limit bucket shared by start and callback, counted per client address.
+SIGN_IN_BUCKET = "sign_in"
 
 
 def _configured(settings: Settings) -> tuple[str, SecretStr, SecretStr] | None:
@@ -55,11 +58,23 @@ def _back_to_site(settings: Settings, error: ErrorCode | None = None) -> Redirec
     status_code=302,
     responses={503: {"model": ErrorResponse, "description": "Google sign-in not configured"}},
 )
-def start(settings: Annotated[Settings, Depends(get_settings)]) -> RedirectResponse:
-    """Send the browser to Google's sign-in page."""
+def start(
+    http_request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
+    db: Annotated[Session, Depends(get_db)],
+) -> RedirectResponse:
+    """Send the browser to Google's sign-in page.
+
+    Too many attempts from one address return to the site with
+    `?sign_in_error=rate_limited`.
+    """
     config = _configured(settings)
     if config is None:
         raise ApiError(503, ErrorCode.SIGN_IN_UNAVAILABLE)
+    if not within_limit_per_client(
+        http_request, db, settings, SIGN_IN_BUCKET, settings.rate_limit_sign_in
+    ):
+        return _back_to_site(settings, ErrorCode.RATE_LIMITED)
     client_id, _client_secret, secret_key = config
     request = google_oidc.start(client_id, settings.public_url, secret_key)
     response = RedirectResponse(request.url, status_code=302)
@@ -91,6 +106,10 @@ def callback(
     config = _configured(settings)
     if config is None:
         return _back_to_site(settings, ErrorCode.SIGN_IN_UNAVAILABLE)
+    if not within_limit_per_client(
+        http_request, db, settings, SIGN_IN_BUCKET, settings.rate_limit_sign_in
+    ):
+        return _back_to_site(settings, ErrorCode.RATE_LIMITED)
     if error is not None:
         cancelled = error == "access_denied"
         return _back_to_site(

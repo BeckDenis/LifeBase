@@ -76,6 +76,7 @@ export const ErrorCode = {
   validation_error: 'validation_error',
   internal_error: 'internal_error',
   service_unavailable: 'service_unavailable',
+  rate_limited: 'rate_limited',
   http_error: 'http_error',
   sign_in_unavailable: 'sign_in_unavailable',
   sign_in_cancelled: 'sign_in_cancelled',
@@ -542,6 +543,9 @@ export const getStartGoogleSignInUrl = () => {
 
 /**
  * Send the browser to Google's sign-in page.
+ *
+ * Too many attempts from one address return to the site with
+ * `?sign_in_error=rate_limited`.
  * @summary Start
  */
 export const startGoogleSignIn = async (
@@ -592,6 +596,9 @@ export type StartGoogleSignInQueryError = ErrorType<void | ErrorResponse>
 
 /**
  * Send the browser to Google's sign-in page.
+ *
+ * Too many attempts from one address return to the site with
+ * `?sign_in_error=rate_limited`.
  * @summary Start
  */
 export function useStartGoogleSignIn<
@@ -622,6 +629,9 @@ export function useStartGoogleSignIn<
 }
 /**
  * Send the browser to Google's sign-in page.
+ *
+ * Too many attempts from one address return to the site with
+ * `?sign_in_error=rate_limited`.
  * @summary Start
  */
 export function useStartGoogleSignIn<
@@ -652,6 +662,9 @@ export function useStartGoogleSignIn<
 }
 /**
  * Send the browser to Google's sign-in page.
+ *
+ * Too many attempts from one address return to the site with
+ * `?sign_in_error=rate_limited`.
  * @summary Start
  */
 export function useStartGoogleSignIn<
@@ -674,6 +687,9 @@ export function useStartGoogleSignIn<
 }
 /**
  * Send the browser to Google's sign-in page.
+ *
+ * Too many attempts from one address return to the site with
+ * `?sign_in_error=rate_limited`.
  * @summary Start
  */
 export function useStartGoogleSignIn<

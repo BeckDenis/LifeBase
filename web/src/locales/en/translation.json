@@ -101,7 +101,7 @@
     "intro": "LifeBase is a small personal portal. This policy explains what data it keeps about you and why. It is a basic version; a complete policy will replace it before the portal opens to the public.",
     "collected": {
       "title": "What we store",
-      "text": "Your email address, name and Google account identifier, received when you sign in with Google. The settings you choose: display name, language, theme, avatar and enabled sections. The picture you upload as an avatar. The data you enter in the sections, such as watchlists and workouts. We do not store passwords and do not receive your Google profile photo."
+      "text": "Your email address, name and Google account identifier, received when you sign in with Google. The settings you choose: display name, language, theme, avatar and enabled sections. The picture you upload as an avatar. The data you enter in the sections, such as watchlists and workouts. We do not store passwords and do not receive your Google profile photo. To protect against abuse, the server counts requests for a short time, keeping your IP address only as an irreversible code; these counters are deleted within two days."
     },
     "purposes": {
       "title": "Why",
@@ -158,6 +158,7 @@
     "watchlist_not_found": "This list does not exist or you are not in it.",
     "watchlist_owner_only": "Only the owner of the list can do this.",
     "watchlist_limit_reached": "You have reached the maximum number of lists. Delete one you no longer need.",
-    "watchlist_member_not_found": "This person is not in the list."
+    "watchlist_member_not_found": "This person is not in the list.",
+    "rate_limited": "Too many attempts. Wait a little and try again."
   }
 }

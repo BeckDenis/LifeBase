@@ -29,6 +29,9 @@ x-backend-environment: &backend-environment
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   ACCOUNT_DELETION_GRACE_DAYS: ${ACCOUNT_DELETION_GRACE_DAYS:-30}
   MAX_WATCHLISTS_PER_OWNER: ${MAX_WATCHLISTS_PER_OWNER:-50}
+  RATE_LIMIT_SIGN_IN: ${RATE_LIMIT_SIGN_IN:-30/15m}
+  RATE_LIMIT_UPLOADS: ${RATE_LIMIT_UPLOADS:-20/1h}
+  RATE_LIMIT_USERNAME_CHECKS: ${RATE_LIMIT_USERNAME_CHECKS:-60/1m}
   # Inside the container: the database and files live in the data volume.
   DATABASE_URL: sqlite:////data/lifebase.db
   STORAGE_DIR: /data/files
