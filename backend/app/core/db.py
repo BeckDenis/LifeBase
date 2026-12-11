@@ -45,6 +45,15 @@ def _configure_sqlite_connection(
     # memory), so in Docker the data directory is a volume, not a Windows folder.
     cursor.execute("PRAGMA journal_mode=WAL")
     cursor.close()
+    # SQLite's own lower() changes only ASCII letters, so a search for a Russian word
+    # would be case-sensitive. Replace it with Python's, which knows every alphabet,
+    # as PostgreSQL's lower() does.
+    create_function = getattr(dbapi_connection, "create_function")  # noqa: B009  # sqlite3 only
+    create_function("lower", 1, _unicode_lower, deterministic=True)
+
+
+def _unicode_lower(value: object) -> object:
+    return value.lower() if isinstance(value, str) else value
 
 
 @lru_cache
