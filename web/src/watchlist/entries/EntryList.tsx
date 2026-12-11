@@ -1,14 +1,16 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import {
   useListWatchlistMembers,
+  type TitleResponse,
   type WatchlistResponse,
 } from '@/api/generated'
 import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/i18n/errors'
 import { EntryCard } from './EntryCard'
 import { EntryFiltersBar } from './EntryFiltersBar'
+import { EntrySheet } from './EntrySheet'
 import {
   listParams,
   readFilters,
@@ -30,6 +32,7 @@ export function EntryList({ watchlist }: { watchlist: WatchlistResponse }) {
     [setParams],
   )
   const entries = useEntries(listParams(watchlist.id, filters))
+  const [opened, setOpened] = useState<TitleResponse | null>(null)
   const small = watchlist.member_count <= MAX_MEMBERS_ON_CARD
   const members = useListWatchlistMembers(
     watchlist.id,
@@ -70,7 +73,11 @@ export function EntryList({ watchlist }: { watchlist: WatchlistResponse }) {
           <ul className="grid gap-3 lg:grid-cols-2">
             {items.map((entry) => (
               <li key={entry.id}>
-                <EntryCard entry={entry} members={cardMembers} />
+                <EntryCard
+                  entry={entry}
+                  members={cardMembers}
+                  onOpen={() => setOpened(entry)}
+                />
               </li>
             ))}
           </ul>
@@ -90,6 +97,7 @@ export function EntryList({ watchlist }: { watchlist: WatchlistResponse }) {
           ) : null}
         </>
       )}
+      <EntrySheet entry={opened} onClose={() => setOpened(null)} />
     </div>
   )
 }

@@ -101,9 +101,12 @@ function Ratings({
 export function EntryCard({
   entry,
   members,
+  onOpen,
 }: {
   entry: TitleResponse
   members?: MemberResponse[]
+  /** Opens the entry; the whole card is the target, as in a list of tickets. */
+  onOpen: () => void
 }) {
   const { t, i18n } = useTranslation()
   const russian = i18n.language === 'ru'
@@ -120,7 +123,18 @@ export function EntryCard({
   const hasTags = entry.genres.length > 0 || entry.labels.length > 0
 
   return (
-    <article className="grid grid-cols-[minmax(0,1fr)_auto] overflow-hidden rounded-xl border bg-card text-card-foreground">
+    <article
+      tabIndex={0}
+      aria-haspopup="dialog"
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onOpen()
+        }
+      }}
+      className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] overflow-hidden rounded-xl border bg-card text-card-foreground transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
       <div className="min-w-0 space-y-2 p-3">
         <h3 className="leading-snug font-semibold break-words">
           {entry.title}

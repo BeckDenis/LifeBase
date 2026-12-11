@@ -3,6 +3,7 @@ import type {
   InvitePreview,
   LabelResponse,
   MemberResponse,
+  RatingResponse,
   TitleResponse,
   WatchlistResponse,
 } from '@/api/generated'
@@ -61,6 +62,8 @@ export interface FakeWatchlistData {
   /** Entries and labels of the watchlists. */
   titles?: TitleResponse[]
   labels?: LabelResponse[]
+  /** Everyone's ratings by entry ID, for the entry sheet. */
+  ratings?: Record<string, RatingResponse[]>
 }
 
 function page<T>(items: T[]) {
@@ -76,7 +79,11 @@ export function fakeWatchlists(
   let members = [...(data.members ?? [demoMember()])]
   const invites: CreatedInviteResponse[] = []
   const previews = data.previews ?? {}
-  const titles = fakeTitles(data.titles ?? [], data.labels ?? [])
+  const titles = fakeTitles(
+    [...(data.titles ?? [])],
+    data.labels ?? [],
+    data.ratings,
+  )
 
   return ({ method, path, body }) => {
     const entries = titles({ method, path, body })
