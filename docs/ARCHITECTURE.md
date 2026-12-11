@@ -44,7 +44,7 @@ flowchart LR
 | Component | Status | Responsibility |
 |---|---|---|
 | Backend API | ✅ skeleton, authentication and profile | Business logic, validation, access control, persistence |
-| Database | ✅ users, identities, sessions, enabled sections | Stores all data; the only place real data lives |
+| Database | ✅ users, identities, sessions, enabled sections, watchlists and members | Stores all data; the only place real data lives |
 | Web app (PWA) | 🚧 sign-in, onboarding, profile, layout; sections and PWA next | UI for phones and desktop, installable to the home screen |
 | Android, iOS apps | 🗓️ | Native clients of the same API |
 | Telegram bot, MCP connector | 🗓️ | Assistant entry points; act through the API with limited permissions |
@@ -86,10 +86,10 @@ LifeBase/
 │   │   │   ├── errors.py       ApiError and conversion of every error to the one format
 │   │   │   ├── security.py     require_auth: the dependency that protects endpoints
 │   │   │   └── storage.py      File storage for user uploads (a directory now, S3-compatible later)
-│   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users
-│   │   ├── routers/            HTTP endpoints (health, auth, Google sign-in, avatars)
-│   │   ├── schemas/            Pydantic request/response schemas (error format, users, auth)
-│   │   ├── services/           Business logic (users, profile, avatars, account deletion; later external APIs, bulk operations)
+│   │   ├── models/             SQLAlchemy models: Base, shared column types (common.py), users, watchlists
+│   │   ├── routers/            HTTP endpoints (health, auth, Google sign-in, avatars, watchlists)
+│   │   ├── schemas/            Pydantic request/response schemas (error format, pagination, users, auth, watchlists)
+│   │   ├── services/           Business logic (users, profile, avatars, account deletion, watchlists; later external APIs, bulk operations)
 │   │   └── cli/                Command-line tools for administrators (manage_users)
 │   ├── migrations/             Alembic environment and versioned migrations
 │   └── tests/                  pytest tests
@@ -199,6 +199,8 @@ sequenceDiagram
     API-->>B: session cookies (access + refresh)
 ```
 
+- ✅ Pagination (`schemas/pagination.py`): every list endpoint takes `limit` (1-100, default 50) and `offset` and answers `{items, total, limit, offset}`, with its own page model per list (`WatchlistPage`) so generated clients get clear type names. Lists have a stable order (creation time, then id) backed by indexes.
+- ✅ Watchlists (`services/watchlists.py`, `routers/watchlists.py`): everything is reached through `watchlist_members`; a non-member gets `404 watchlist_not_found`, the same as for a watchlist that does not exist, so its existence is not revealed. Owner-only actions (rename, delete) answer members with `403 watchlist_owner_only`. The owner is stored both as `watchlists.owner_id` and as the member with the `owner` role; only the service changes them, together. When the owner leaves or their account is purged, the longest-standing member becomes the owner; the last member leaving deletes the watchlist. `watchlists.owner_id` has no `ON DELETE CASCADE` on purpose: the purge hands the watchlists over first. Per-user limits come from settings (`MAX_WATCHLISTS_PER_OWNER`, 50) and answer `409` with a dedicated code.
 - 🚧 Ready for mobile apps: all logic is in the API, auth sessions record the client type (refresh and sign-out already accept tokens in the body for mobile clients), UUID keys and `updated_at` allow future offline sync, and the OpenAPI schema is kept clean for generated Kotlin and Swift clients.
 - 🚧 Ready to scale: the backend keeps no state in process memory (sessions live in the database, the sign-in flow state in a signed cookie), so several instances can run behind the proxy; lists are paginated and queried through indexes.
 
@@ -330,6 +332,7 @@ If the load ever grows, the steps are PostgreSQL and more backend containers beh
 | Profile changes save at once, like phone settings | One Save button for the whole page | Nothing is lost by leaving the page, and it is how settings work on the phones the portal is mostly used on; only the free-text name has its own Save button |
 | React Router | TanStack Router | The most used React router, mature and simple; used for plain browser routing without server rendering, since all logic lives in the API |
 | Files: product files in the repository, user files behind a storage layer (`core/storage.py`) | Files in the database; an object storage service from day one | A directory inside the backed-up data folder costs nothing and is simple to back up; the storage interface lets configuration switch to an S3-compatible bucket when several backend instances or many files need it; user files never enter the public repository |
+| Offset pagination (`limit`, `offset`, `total`) | Cursor (keyset) pagination | Simplest for every client and enough at the expected sizes with indexes on the sort columns; a cursor can be added to a list later without breaking the old parameters |
 | Language-neutral API | Translated API responses | One set of translations per client, no UI text in the backend |
 | oxlint + Prettier for the website | ESLint | The official Vite template uses oxlint; it is much faster and checks types through the TypeScript 7 compiler, which typescript-eslint does not support yet |
 | orval + TanStack Query for the web client | openapi-typescript + openapi-fetch, hey-api; hand-written fetch code | Typed functions and React hooks generated from the schema; the popular alternatives use TypeScript's compiler API, which TypeScript 7 no longer provides |

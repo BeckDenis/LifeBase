@@ -154,6 +154,9 @@
     "file_too_large": "The file is too large. The limit is 5 MB.",
     "unsupported_image": "This file is not a supported picture. Use JPEG, PNG or WebP.",
     "username_taken": "This nickname is taken. Choose another one.",
-    "username_change_too_soon": "The nickname was changed recently. Try again later."
+    "username_change_too_soon": "The nickname was changed recently. Try again later.",
+    "watchlist_not_found": "This list does not exist or you are not in it.",
+    "watchlist_owner_only": "Only the owner of the list can do this.",
+    "watchlist_limit_reached": "You have reached the maximum number of lists. Delete one you no longer need."
   }
 }

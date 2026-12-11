@@ -20,6 +20,7 @@ from app.models.common import utc_now
 from app.models.user import normalize_email
 from app.services.auth_sessions import revoke_user_sessions
 from app.services.avatars import remove_uploaded_avatar
+from app.services.watchlists import hand_over_watchlists
 
 
 class EmailMismatchError(Exception):
@@ -53,7 +54,8 @@ def purge_due_accounts(
     """Delete every account whose deletion time has come. Returns their emails.
 
     The database removes the rows that belong to the user (foreign keys with
-    ON DELETE CASCADE); their files are removed from the storage here. Tests check that
+    ON DELETE CASCADE); their files are removed from the storage here, and the
+    watchlists they own pass to another member or are deleted. Tests check that
     no table and no file keeps any of the user's data.
     """
     moment = now or utc_now()
@@ -67,6 +69,7 @@ def purge_due_accounts(
     emails = [user.email for user in due]
     for user in due:
         remove_uploaded_avatar(storage, user)
+        hand_over_watchlists(session, user)
         session.delete(user)
     session.flush()
     return emails
