@@ -27,3 +27,14 @@ export function useWatchlistCache() {
     },
   }
 }
+
+/** Refetches everything cached about watchlists: details, members, invites. */
+export function useRefreshWatchlists() {
+  const queryClient = useQueryClient()
+  return () =>
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        typeof queryKey[0] === 'string' &&
+        queryKey[0].startsWith('/api/v1/watchlists'),
+    })
+}
