@@ -162,6 +162,10 @@
     "rate_limited": "Too many attempts. Wait a little and try again.",
     "watchlist_member_limit_reached": "This list already has the maximum number of people.",
     "invite_limit_reached": "This list has too many open invites. Revoke one you no longer need.",
-    "invite_not_found": "This invite link does not work: it was already used, revoked or has expired. Ask for a new one."
+    "invite_not_found": "This invite link does not work: it was already used, revoked or has expired. Ask for a new one.",
+    "title_not_found": "This entry does not exist or you are not in its list.",
+    "title_already_in_watchlist": "This title is already in the list.",
+    "title_limit_reached": "This list already has the maximum number of entries.",
+    "genre_not_found": "One of the chosen genres does not exist. Reload the page and try again."
   }
 }

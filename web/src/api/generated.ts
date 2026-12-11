@@ -112,6 +112,10 @@ export const ErrorCode = {
   watchlist_member_limit_reached: 'watchlist_member_limit_reached',
   invite_limit_reached: 'invite_limit_reached',
   invite_not_found: 'invite_not_found',
+  title_not_found: 'title_not_found',
+  title_already_in_watchlist: 'title_already_in_watchlist',
+  title_limit_reached: 'title_limit_reached',
+  genre_not_found: 'genre_not_found',
 } as const
 
 /**
@@ -129,6 +133,16 @@ export interface ErrorBody {
 
 export interface ErrorResponse {
   error: ErrorBody
+}
+
+/**
+ * A genre from the fixed TMDB list; clients show the name in the user's language.
+ */
+export interface GenreResponse {
+  id: string
+  tmdb_id: number
+  name_en: string
+  name_ru: string
 }
 
 export interface HealthResponse {
@@ -287,6 +301,118 @@ export interface SessionResponse {
   refresh_token?: string | null
 }
 
+export type TitleKind = (typeof TitleKind)[keyof typeof TitleKind]
+
+export const TitleKind = {
+  movie: 'movie',
+  series: 'series',
+  cartoon: 'cartoon',
+  animated_series: 'animated_series',
+  anime: 'anime',
+} as const
+
+export type TitleStatus = (typeof TitleStatus)[keyof typeof TitleStatus]
+
+export const TitleStatus = {
+  want: 'want',
+  now: 'now',
+  pause: 'pause',
+  done: 'done',
+} as const
+
+export type TmdbMediaType = (typeof TmdbMediaType)[keyof typeof TmdbMediaType]
+
+export const TmdbMediaType = {
+  movie: 'movie',
+  tv: 'tv',
+} as const
+
+export interface TitleCreate {
+  original_title?: string | null
+  year?: number | null
+  note?: string | null
+  /** Set to today (UTC) when the status becomes done and no date is given; clients send the user's local date. */
+  watched_on?: string | null
+  season?: number | null
+  episode?: number | null
+  watchlist_id: string
+  /**
+   * @minLength 1
+   * @maxLength 300
+   */
+  title: string
+  kind: TitleKind
+  status?: TitleStatus
+  tmdb_type?: TmdbMediaType | null
+  tmdb_id?: number | null
+  poster_path?: string | null
+  /** @maxItems 30 */
+  genre_ids?: string[]
+}
+
+/**
+ * An entry as the watchlist's members see it. Status, note, watch date and series
+ * progress are shared by all members.
+ */
+export interface TitleResponse {
+  id: string
+  watchlist_id: string
+  title: string
+  original_title: string | null
+  kind: TitleKind
+  year: number | null
+  status: TitleStatus
+  tmdb_type: TmdbMediaType | null
+  tmdb_id: number | null
+  /** TMDB image path; load it from TMDB's image server in a chosen size. */
+  poster_path: string | null
+  note: string | null
+  watched_on: string | null
+  season: number | null
+  episode: number | null
+  genres: GenreResponse[]
+  created_at: string
+  updated_at: string
+}
+
+export interface TitlePage {
+  /** How many items there are in all pages together. */
+  total: number
+  limit: number
+  offset: number
+  items: TitleResponse[]
+}
+
+export type TitleSort = (typeof TitleSort)[keyof typeof TitleSort]
+
+export const TitleSort = {
+  newest: 'newest',
+  oldest: 'oldest',
+  title: 'title',
+  year_newest: 'year_newest',
+  year_oldest: 'year_oldest',
+  watched_recently: 'watched_recently',
+} as const
+
+/**
+ * Only the fields given change; send null to clear an optional field. The TMDB link
+ * and the watchlist do not change.
+ */
+export interface TitleUpdate {
+  original_title?: string | null
+  year?: number | null
+  note?: string | null
+  /** Set to today (UTC) when the status becomes done and no date is given; clients send the user's local date. */
+  watched_on?: string | null
+  season?: number | null
+  episode?: number | null
+  title?: string | null
+  kind?: TitleKind | null
+  status?: TitleStatus | null
+  poster_path?: string | null
+  genre_ids?: string[] | null
+}
+
 /**
  * The signed-in user's own profile.
  */
@@ -406,6 +532,29 @@ export type ListWatchlistMembersParams = {
 }
 
 export type ListWatchlistInvitesParams = {
+  /**
+   * How many items to return.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number
+  /**
+   * How many items to skip.
+   * @minimum 0
+   */
+  offset?: number
+}
+
+export type ListTitlesParams = {
+  watchlist_id: string
+  /** Any of these statuses. */
+  status?: TitleStatus[] | null
+  /** Any of these kinds. */
+  kind?: TitleKind[] | null
+  genre_id?: string | null
+  /** Part of the title or original title, any case. */
+  q?: string | null
+  sort?: TitleSort
   /**
    * How many items to return.
    * @minimum 1
@@ -3948,4 +4097,779 @@ export const useAcceptInvite = <
   TContext
 > => {
   return useMutation(getAcceptInviteMutationOptions(options), queryClient)
+}
+
+export const getListGenresUrl = () => {
+  return `/api/v1/genres`
+}
+
+/**
+ * The fixed genre list (TMDB's movie and TV genres) with names in both languages.
+ *
+ * Not paginated: a small reference list that clients keep.
+ * @summary List Genres
+ */
+export const listGenres = async (
+  options?: Parameters<typeof http>[1],
+): Promise<GenreResponse[]> => {
+  return http<GenreResponse[]>(getListGenresUrl(), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListGenresQueryKey = () => {
+  return [`/api/v1/genres`] as const
+}
+
+export const getListGenresQueryOptions = <
+  TData = Awaited<ReturnType<typeof listGenres>>,
+  TError = ErrorType<ErrorResponse>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listGenres>>, TError, TData>
+  >
+  request?: SecondParameter<typeof http>
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListGenresQueryKey()
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listGenres>>> = ({
+    signal,
+  }) => listGenres({ signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listGenres>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListGenresQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listGenres>>
+>
+export type ListGenresQueryError = ErrorType<ErrorResponse>
+
+/**
+ * The fixed genre list (TMDB's movie and TV genres) with names in both languages.
+ *
+ * Not paginated: a small reference list that clients keep.
+ * @summary List Genres
+ */
+export function useListGenres<
+  TData = Awaited<ReturnType<typeof listGenres>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listGenres>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGenres>>,
+          TError,
+          Awaited<ReturnType<typeof listGenres>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * The fixed genre list (TMDB's movie and TV genres) with names in both languages.
+ *
+ * Not paginated: a small reference list that clients keep.
+ * @summary List Genres
+ */
+export function useListGenres<
+  TData = Awaited<ReturnType<typeof listGenres>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listGenres>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGenres>>,
+          TError,
+          Awaited<ReturnType<typeof listGenres>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * The fixed genre list (TMDB's movie and TV genres) with names in both languages.
+ *
+ * Not paginated: a small reference list that clients keep.
+ * @summary List Genres
+ */
+export function useListGenres<
+  TData = Awaited<ReturnType<typeof listGenres>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listGenres>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * The fixed genre list (TMDB's movie and TV genres) with names in both languages.
+ *
+ * Not paginated: a small reference list that clients keep.
+ * @summary List Genres
+ */
+export function useListGenres<
+  TData = Awaited<ReturnType<typeof listGenres>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listGenres>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getListGenresQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getListTitlesUrl = (params: ListTitlesParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ['status', 'kind']
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v))
+      })
+      return
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/titles?${stringifiedParams}`
+    : `/api/v1/titles`
+}
+
+/**
+ * Entries of a watchlist with filters; newest first by default.
+ * @summary List Watchlist Titles
+ */
+export const listTitles = async (
+  params: ListTitlesParams,
+  options?: Parameters<typeof http>[1],
+): Promise<TitlePage> => {
+  return http<TitlePage>(getListTitlesUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListTitlesQueryKey = (params?: ListTitlesParams) => {
+  return [`/api/v1/titles`, ...(params ? [params] : [])] as const
+}
+
+export const getListTitlesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: ListTitlesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listTitles>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListTitlesQueryKey(params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listTitles>>> = ({
+    signal,
+  }) => listTitles(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTitles>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTitlesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTitles>>
+>
+export type ListTitlesQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Entries of a watchlist with filters; newest first by default.
+ * @summary List Watchlist Titles
+ */
+export function useListTitles<
+  TData = Awaited<ReturnType<typeof listTitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: ListTitlesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listTitles>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTitles>>,
+          TError,
+          Awaited<ReturnType<typeof listTitles>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Entries of a watchlist with filters; newest first by default.
+ * @summary List Watchlist Titles
+ */
+export function useListTitles<
+  TData = Awaited<ReturnType<typeof listTitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: ListTitlesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listTitles>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTitles>>,
+          TError,
+          Awaited<ReturnType<typeof listTitles>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Entries of a watchlist with filters; newest first by default.
+ * @summary List Watchlist Titles
+ */
+export function useListTitles<
+  TData = Awaited<ReturnType<typeof listTitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: ListTitlesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listTitles>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Entries of a watchlist with filters; newest first by default.
+ * @summary List Watchlist Titles
+ */
+export function useListTitles<
+  TData = Awaited<ReturnType<typeof listTitles>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: ListTitlesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listTitles>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getListTitlesQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateTitleUrl = () => {
+  return `/api/v1/titles`
+}
+
+/**
+ * Add an entry to a watchlist (any member). Watched entries get today's date unless
+ * `watched_on` is given.
+ * @summary Create Watchlist Title
+ */
+export const createTitle = async (
+  titleCreate: TitleCreate,
+  options?: Parameters<typeof http>[1],
+): Promise<TitleResponse> => {
+  return http<TitleResponse>(getCreateTitleUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(titleCreate),
+  })
+}
+
+export const getCreateTitleMutationKey = () => ['createTitle'] as const
+
+export const getCreateTitleMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createTitle>>,
+    TError,
+    CreateTitleMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createTitle>>,
+  TError,
+  CreateTitleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateTitleMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createTitle>>,
+    CreateTitleMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createTitle(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateTitleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createTitle>>
+>
+export type CreateTitleMutationBody = TitleCreate
+export type CreateTitleMutationError = ErrorType<ErrorResponse>
+export type CreateTitleMutationVariables = { data: TitleCreate }
+
+/**
+ * Add an entry to a watchlist (any member). Watched entries get today's date unless
+ * `watched_on` is given.
+ * @summary Create Watchlist Title
+ */
+export const useCreateTitle = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createTitle>>,
+      TError,
+      CreateTitleMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createTitle>>,
+  TError,
+  CreateTitleMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateTitleMutationOptions(options), queryClient)
+}
+
+export const getGetTitleUrl = (titleId: string) => {
+  return `/api/v1/titles/${titleId}`
+}
+
+/**
+ * @summary Get Title
+ */
+export const getTitle = async (
+  titleId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<TitleResponse> => {
+  return http<TitleResponse>(getGetTitleUrl(titleId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetTitleQueryKey = (titleId: string) => {
+  return [`/api/v1/titles/${titleId}`] as const
+}
+
+export const getGetTitleQueryOptions = <
+  TData = Awaited<ReturnType<typeof getTitle>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTitle>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getGetTitleQueryKey(titleId)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getTitle>>> = ({
+    signal,
+  }) => getTitle(titleId, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: titleId !== null && titleId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getTitle>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>
+  }
+}
+
+export type GetTitleQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getTitle>>
+>
+export type GetTitleQueryError = ErrorType<ErrorResponse>
+
+/** @summary Get Title */
+export function useGetTitle<
+  TData = Awaited<ReturnType<typeof getTitle>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTitle>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTitle>>,
+          TError,
+          Awaited<ReturnType<typeof getTitle>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/** @summary Get Title */
+export function useGetTitle<
+  TData = Awaited<ReturnType<typeof getTitle>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTitle>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTitle>>,
+          TError,
+          Awaited<ReturnType<typeof getTitle>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/** @summary Get Title */
+export function useGetTitle<
+  TData = Awaited<ReturnType<typeof getTitle>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTitle>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/** @summary Get Title */
+export function useGetTitle<
+  TData = Awaited<ReturnType<typeof getTitle>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getTitle>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getGetTitleQueryOptions(titleId, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getUpdateTitleUrl = (titleId: string) => {
+  return `/api/v1/titles/${titleId}`
+}
+
+/**
+ * Change an entry (any member). Marking it watched records today's date unless
+ * `watched_on` is given or already set.
+ * @summary Update Watchlist Title
+ */
+export const updateTitle = async (
+  titleId: string,
+  titleUpdate: TitleUpdate,
+  options?: Parameters<typeof http>[1],
+): Promise<TitleResponse> => {
+  return http<TitleResponse>(getUpdateTitleUrl(titleId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(titleUpdate),
+  })
+}
+
+export const getUpdateTitleMutationKey = () => ['updateTitle'] as const
+
+export const getUpdateTitleMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateTitle>>,
+    TError,
+    UpdateTitleMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateTitle>>,
+  TError,
+  UpdateTitleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateTitleMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateTitle>>,
+    UpdateTitleMutationVariables
+  > = (props) => {
+    const { titleId, data } = props ?? {}
+
+    return updateTitle(titleId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateTitleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateTitle>>
+>
+export type UpdateTitleMutationBody = TitleUpdate
+export type UpdateTitleMutationError = ErrorType<ErrorResponse>
+export type UpdateTitleMutationVariables = {
+  titleId: string
+  data: TitleUpdate
+}
+
+/**
+ * Change an entry (any member). Marking it watched records today's date unless
+ * `watched_on` is given or already set.
+ * @summary Update Watchlist Title
+ */
+export const useUpdateTitle = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateTitle>>,
+      TError,
+      UpdateTitleMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateTitle>>,
+  TError,
+  UpdateTitleMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateTitleMutationOptions(options), queryClient)
+}
+
+export const getDeleteTitleUrl = (titleId: string) => {
+  return `/api/v1/titles/${titleId}`
+}
+
+/**
+ * Delete an entry with its genres, labels and ratings (any member).
+ * @summary Delete Watchlist Title
+ */
+export const deleteTitle = async (
+  titleId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<void> => {
+  return http<void>(getDeleteTitleUrl(titleId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteTitleMutationKey = () => ['deleteTitle'] as const
+
+export const getDeleteTitleMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteTitle>>,
+    TError,
+    DeleteTitleMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteTitle>>,
+  TError,
+  DeleteTitleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteTitleMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteTitle>>,
+    DeleteTitleMutationVariables
+  > = (props) => {
+    const { titleId } = props ?? {}
+
+    return deleteTitle(titleId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteTitleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteTitle>>
+>
+
+export type DeleteTitleMutationError = ErrorType<ErrorResponse>
+export type DeleteTitleMutationVariables = { titleId: string }
+
+/**
+ * Delete an entry with its genres, labels and ratings (any member).
+ * @summary Delete Watchlist Title
+ */
+export const useDeleteTitle = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteTitle>>,
+      TError,
+      DeleteTitleMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteTitle>>,
+  TError,
+  DeleteTitleMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteTitleMutationOptions(options), queryClient)
 }

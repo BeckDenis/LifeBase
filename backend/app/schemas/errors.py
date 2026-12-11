@@ -84,6 +84,14 @@ class ErrorCode(StrEnum):
     INVITE_LIMIT_REACHED = "invite_limit_reached"
     # No open invite with this link: unknown, already used, revoked or expired.
     INVITE_NOT_FOUND = "invite_not_found"
+    # No such entry, or the user is not a member of its watchlist.
+    TITLE_NOT_FOUND = "title_not_found"
+    # This TMDB title is already in the watchlist.
+    TITLE_ALREADY_IN_WATCHLIST = "title_already_in_watchlist"
+    # The watchlist has as many entries as allowed.
+    TITLE_LIMIT_REACHED = "title_limit_reached"
+    # A genre ID that is not in the fixed genre list.
+    GENRE_NOT_FOUND = "genre_not_found"
 
 
 class ErrorDetail(BaseModel):

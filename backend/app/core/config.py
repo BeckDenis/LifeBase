@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     max_watchlists_per_owner: int = Field(default=50, ge=1)
     # People in one watchlist, owner included.
     max_watchlist_members: int = Field(default=50, ge=1)
+    # Entries in one watchlist.
+    max_titles_per_watchlist: int = Field(default=5000, ge=1)
     # Unused, unexpired invites of one watchlist at a time.
     max_open_invites_per_watchlist: int = Field(default=20, ge=1)
     # How long an invite link works.
