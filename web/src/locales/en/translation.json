@@ -169,6 +169,7 @@
     "genre_not_found": "One of the chosen genres does not exist. Reload the page and try again.",
     "label_not_found": "This label does not exist or belongs to another list.",
     "label_already_exists": "This list already has a label with this name.",
-    "label_limit_reached": "This list already has the maximum number of labels. Delete one you no longer need."
+    "label_limit_reached": "This list already has the maximum number of labels. Delete one you no longer need.",
+    "media_search_unavailable": "Search is unavailable right now. Try again later or add the title by hand."
   }
 }

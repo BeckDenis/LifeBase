@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     # OAuth client from Google Cloud (Google Auth Platform -> Clients). Required in production.
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
+    # TMDB API Read Access Token (themoviedb.org -> Settings -> API). Without it the
+    # title search answers media_search_unavailable; everything else works.
+    tmdb_api_token: SecretStr | None = None
     # Days between a user's request to delete their account and the deletion itself;
     # until then they can cancel it by signing in again.
     account_deletion_grace_days: int = Field(default=30, ge=1, le=365)
@@ -75,8 +78,12 @@ class Settings(BaseSettings):
     rate_limit_username_checks: RateLimit = Limit(60, timedelta(minutes=1))
     # Invites created per user.
     rate_limit_invites: RateLimit = Limit(30, timedelta(hours=1))
+    # Title searches per user (the site searches while the user types, with a pause).
+    rate_limit_media_search: RateLimit = Limit(60, timedelta(minutes=1))
 
-    @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
+    @field_validator(
+        "secret_key", "google_client_id", "google_client_secret", "tmdb_api_token", mode="before"
+    )
     @classmethod
     def _empty_means_unset(cls, value: object) -> object:
         """An empty line in .env (KEY=) means "not set", not an empty secret."""

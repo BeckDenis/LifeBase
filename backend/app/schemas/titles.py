@@ -7,7 +7,7 @@ from typing import Annotated, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from app.models import Genre, TitleKind, TitleRating, TitleStatus, TmdbMediaType, User
-from app.models.title import NOTE_MAX_LENGTH, TITLE_MAX_LENGTH
+from app.models.title import NOTE_MAX_LENGTH, POSTER_PATH_PATTERN, TITLE_MAX_LENGTH
 from app.schemas.labels import LabelBrief
 from app.schemas.pagination import PageInfo
 from app.services.avatars import avatar_url
@@ -21,7 +21,7 @@ NoteText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NOTE_MAX_LENGTH)
 ]
 # A TMDB image path such as "/abc123.jpg"; clients add TMDB's address and the size.
-PosterPath = Annotated[str, StringConstraints(pattern=r"^/[A-Za-z0-9_-]{1,100}\.(jpg|png|svg)$")]
+PosterPath = Annotated[str, StringConstraints(pattern=POSTER_PATH_PATTERN)]
 Year = Annotated[int, Field(ge=1870, le=2200)]
 Positive = Annotated[int, Field(ge=1, le=10000)]
 TmdbId = Annotated[int, Field(ge=1)]

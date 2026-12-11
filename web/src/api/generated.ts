@@ -119,6 +119,7 @@ export const ErrorCode = {
   label_not_found: 'label_not_found',
   label_already_exists: 'label_already_exists',
   label_limit_reached: 'label_limit_reached',
+  media_search_unavailable: 'media_search_unavailable',
 } as const
 
 /**
@@ -258,6 +259,50 @@ export const Locale = {
   ru: 'ru',
 } as const
 
+export type TmdbMediaType = (typeof TmdbMediaType)[keyof typeof TmdbMediaType]
+
+export const TmdbMediaType = {
+  movie: 'movie',
+  tv: 'tv',
+} as const
+
+export type TitleKind = (typeof TitleKind)[keyof typeof TitleKind]
+
+export const TitleKind = {
+  movie: 'movie',
+  series: 'series',
+  cartoon: 'cartoon',
+  animated_series: 'animated_series',
+  anime: 'anime',
+} as const
+
+/**
+ * One movie or TV show. `suggested_kind` and `genre_ids` prefill a new entry; the
+ * user may change them.
+ */
+export interface MediaSearchResult {
+  tmdb_type: TmdbMediaType
+  tmdb_id: number
+  /** In the signed-in user's language when TMDB has it. */
+  title: string
+  original_title: string | null
+  year: number | null
+  /** TMDB image path; the client picks a size. */
+  poster_path: string | null
+  overview: string | null
+  suggested_kind: TitleKind
+  genre_ids: string[]
+  /** The entry with this title in the watchlist given as `watchlist_id`. */
+  title_id: string | null
+}
+
+/**
+ * The best matches (up to 20, not paginated: a longer query narrows the search).
+ */
+export interface MediaSearchResponse {
+  items: MediaSearchResult[]
+}
+
 export type WatchlistRole = (typeof WatchlistRole)[keyof typeof WatchlistRole]
 
 export const WatchlistRole = {
@@ -390,16 +435,6 @@ export interface SessionResponse {
   refresh_token?: string | null
 }
 
-export type TitleKind = (typeof TitleKind)[keyof typeof TitleKind]
-
-export const TitleKind = {
-  movie: 'movie',
-  series: 'series',
-  cartoon: 'cartoon',
-  animated_series: 'animated_series',
-  anime: 'anime',
-} as const
-
 export type TitleStatus = (typeof TitleStatus)[keyof typeof TitleStatus]
 
 export const TitleStatus = {
@@ -407,13 +442,6 @@ export const TitleStatus = {
   now: 'now',
   pause: 'pause',
   done: 'done',
-} as const
-
-export type TmdbMediaType = (typeof TmdbMediaType)[keyof typeof TmdbMediaType]
-
-export const TmdbMediaType = {
-  movie: 'movie',
-  tv: 'tv',
 } as const
 
 export interface TitleCreate {
@@ -697,6 +725,17 @@ export type ListWatchlistLabelsParams = {
    * @minimum 0
    */
   offset?: number
+}
+
+export type SearchMediaParams = {
+  /**
+   * What to look for.
+   * @minLength 1
+   * @maxLength 100
+   */
+  q: string
+  /** Mark results already in this watchlist (members only). */
+  watchlist_id?: string | null
 }
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
@@ -5917,4 +5956,172 @@ export const useDeleteLabel = <
   TContext
 > => {
   return useMutation(getDeleteLabelMutationOptions(options), queryClient)
+}
+
+export const getSearchMediaUrl = (params: SearchMediaParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/media/search?${stringifiedParams}`
+    : `/api/v1/media/search`
+}
+
+/**
+ * Movies and TV shows matching the query, in the user's language, best first.
+ * @summary Search Media
+ */
+export const searchMedia = async (
+  params: SearchMediaParams,
+  options?: Parameters<typeof http>[1],
+): Promise<MediaSearchResponse> => {
+  return http<MediaSearchResponse>(getSearchMediaUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getSearchMediaQueryKey = (params?: SearchMediaParams) => {
+  return [`/api/v1/media/search`, ...(params ? [params] : [])] as const
+}
+
+export const getSearchMediaQueryOptions = <
+  TData = Awaited<ReturnType<typeof searchMedia>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: SearchMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof searchMedia>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getSearchMediaQueryKey(params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof searchMedia>>> = ({
+    signal,
+  }) => searchMedia(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof searchMedia>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchMediaQueryResult = NonNullable<
+  Awaited<ReturnType<typeof searchMedia>>
+>
+export type SearchMediaQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Movies and TV shows matching the query, in the user's language, best first.
+ * @summary Search Media
+ */
+export function useSearchMedia<
+  TData = Awaited<ReturnType<typeof searchMedia>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: SearchMediaParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof searchMedia>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchMedia>>,
+          TError,
+          Awaited<ReturnType<typeof searchMedia>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Movies and TV shows matching the query, in the user's language, best first.
+ * @summary Search Media
+ */
+export function useSearchMedia<
+  TData = Awaited<ReturnType<typeof searchMedia>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: SearchMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof searchMedia>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchMedia>>,
+          TError,
+          Awaited<ReturnType<typeof searchMedia>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Movies and TV shows matching the query, in the user's language, best first.
+ * @summary Search Media
+ */
+export function useSearchMedia<
+  TData = Awaited<ReturnType<typeof searchMedia>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: SearchMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof searchMedia>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Movies and TV shows matching the query, in the user's language, best first.
+ * @summary Search Media
+ */
+export function useSearchMedia<
+  TData = Awaited<ReturnType<typeof searchMedia>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: SearchMediaParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof searchMedia>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getSearchMediaQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
 }
