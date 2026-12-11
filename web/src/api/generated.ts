@@ -91,6 +91,9 @@ export const ErrorCode = {
   unsupported_image: 'unsupported_image',
   username_taken: 'username_taken',
   username_change_too_soon: 'username_change_too_soon',
+  watchlist_not_found: 'watchlist_not_found',
+  watchlist_owner_only: 'watchlist_owner_only',
+  watchlist_limit_reached: 'watchlist_limit_reached',
 } as const
 
 /**
@@ -224,6 +227,51 @@ export interface UsernameAvailability {
   available: boolean
 }
 
+export interface WatchlistCreate {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name: string
+}
+
+export type WatchlistRole = (typeof WatchlistRole)[keyof typeof WatchlistRole]
+
+export const WatchlistRole = {
+  owner: 'owner',
+  member: 'member',
+} as const
+
+/**
+ * A watchlist as the signed-in member sees it.
+ */
+export interface WatchlistResponse {
+  id: string
+  name: string
+  /** The signed-in user's role in this watchlist. */
+  my_role: WatchlistRole
+  /** How many people are in the watchlist, owner included. */
+  member_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface WatchlistPage {
+  /** How many items there are in all pages together. */
+  total: number
+  limit: number
+  offset: number
+  items: WatchlistResponse[]
+}
+
+export interface WatchlistUpdate {
+  /**
+   * @minLength 1
+   * @maxLength 100
+   */
+  name: string
+}
+
 export type FinishGoogleSignInParams = {
   code?: string | null
   state?: string | null
@@ -236,6 +284,20 @@ export type CheckUsernameAvailabilityParams = {
    * @pattern ^[A-Za-z0-9_]{3,30}$
    */
   username: string
+}
+
+export type ListWatchlistsParams = {
+  /**
+   * How many items to return.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number
+  /**
+   * How many items to skip.
+   * @minimum 0
+   */
+  offset?: number
 }
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
@@ -1989,4 +2051,611 @@ export const useDeleteAvatar = <
   TContext
 > => {
   return useMutation(getDeleteAvatarMutationOptions(options), queryClient)
+}
+
+export const getListWatchlistsUrl = (params?: ListWatchlistsParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/watchlists?${stringifiedParams}`
+    : `/api/v1/watchlists`
+}
+
+/**
+ * Watchlists the signed-in user is a member of, oldest first.
+ * @summary List My Watchlists
+ */
+export const listWatchlists = async (
+  params?: ListWatchlistsParams,
+  options?: Parameters<typeof http>[1],
+): Promise<WatchlistPage> => {
+  return http<WatchlistPage>(getListWatchlistsUrl(params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListWatchlistsQueryKey = (params?: ListWatchlistsParams) => {
+  return [`/api/v1/watchlists`, ...(params ? [params] : [])] as const
+}
+
+export const getListWatchlistsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWatchlists>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: ListWatchlistsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listWatchlists>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getListWatchlistsQueryKey(params)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listWatchlists>>> = ({
+    signal,
+  }) => listWatchlists(params, { signal, ...requestOptions })
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchlists>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWatchlistsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listWatchlists>>
+>
+export type ListWatchlistsQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Watchlists the signed-in user is a member of, oldest first.
+ * @summary List My Watchlists
+ */
+export function useListWatchlists<
+  TData = Awaited<ReturnType<typeof listWatchlists>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params: undefined | ListWatchlistsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listWatchlists>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatchlists>>,
+          TError,
+          Awaited<ReturnType<typeof listWatchlists>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Watchlists the signed-in user is a member of, oldest first.
+ * @summary List My Watchlists
+ */
+export function useListWatchlists<
+  TData = Awaited<ReturnType<typeof listWatchlists>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: ListWatchlistsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listWatchlists>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatchlists>>,
+          TError,
+          Awaited<ReturnType<typeof listWatchlists>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Watchlists the signed-in user is a member of, oldest first.
+ * @summary List My Watchlists
+ */
+export function useListWatchlists<
+  TData = Awaited<ReturnType<typeof listWatchlists>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: ListWatchlistsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listWatchlists>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Watchlists the signed-in user is a member of, oldest first.
+ * @summary List My Watchlists
+ */
+export function useListWatchlists<
+  TData = Awaited<ReturnType<typeof listWatchlists>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  params?: ListWatchlistsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listWatchlists>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getListWatchlistsQueryOptions(params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateWatchlistUrl = () => {
+  return `/api/v1/watchlists`
+}
+
+/**
+ * Create a watchlist; the signed-in user becomes its owner and only member.
+ * @summary Create My Watchlist
+ */
+export const createWatchlist = async (
+  watchlistCreate: WatchlistCreate,
+  options?: Parameters<typeof http>[1],
+): Promise<WatchlistResponse> => {
+  return http<WatchlistResponse>(getCreateWatchlistUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(watchlistCreate),
+  })
+}
+
+export const getCreateWatchlistMutationKey = () => ['createWatchlist'] as const
+
+export const getCreateWatchlistMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createWatchlist>>,
+    TError,
+    CreateWatchlistMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createWatchlist>>,
+  TError,
+  CreateWatchlistMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateWatchlistMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createWatchlist>>,
+    CreateWatchlistMutationVariables
+  > = (props) => {
+    const { data } = props ?? {}
+
+    return createWatchlist(data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateWatchlistMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createWatchlist>>
+>
+export type CreateWatchlistMutationBody = WatchlistCreate
+export type CreateWatchlistMutationError = ErrorType<ErrorResponse>
+export type CreateWatchlistMutationVariables = { data: WatchlistCreate }
+
+/**
+ * Create a watchlist; the signed-in user becomes its owner and only member.
+ * @summary Create My Watchlist
+ */
+export const useCreateWatchlist = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createWatchlist>>,
+      TError,
+      CreateWatchlistMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createWatchlist>>,
+  TError,
+  CreateWatchlistMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateWatchlistMutationOptions(options), queryClient)
+}
+
+export const getGetWatchlistUrl = (watchlistId: string) => {
+  return `/api/v1/watchlists/${watchlistId}`
+}
+
+/**
+ * @summary Get Watchlist
+ */
+export const getWatchlist = async (
+  watchlistId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<WatchlistResponse> => {
+  return http<WatchlistResponse>(getGetWatchlistUrl(watchlistId), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getGetWatchlistQueryKey = (watchlistId: string) => {
+  return [`/api/v1/watchlists/${watchlistId}`] as const
+}
+
+export const getGetWatchlistQueryOptions = <
+  TData = Awaited<ReturnType<typeof getWatchlist>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetWatchlistQueryKey(watchlistId)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchlist>>> = ({
+    signal,
+  }) => getWatchlist(watchlistId, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: watchlistId !== null && watchlistId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getWatchlist>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetWatchlistQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getWatchlist>>
+>
+export type GetWatchlistQueryError = ErrorType<ErrorResponse>
+
+/** @summary Get Watchlist */
+export function useGetWatchlist<
+  TData = Awaited<ReturnType<typeof getWatchlist>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWatchlist>>,
+          TError,
+          Awaited<ReturnType<typeof getWatchlist>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/** @summary Get Watchlist */
+export function useGetWatchlist<
+  TData = Awaited<ReturnType<typeof getWatchlist>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getWatchlist>>,
+          TError,
+          Awaited<ReturnType<typeof getWatchlist>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/** @summary Get Watchlist */
+export function useGetWatchlist<
+  TData = Awaited<ReturnType<typeof getWatchlist>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/** @summary Get Watchlist */
+export function useGetWatchlist<
+  TData = Awaited<ReturnType<typeof getWatchlist>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getGetWatchlistQueryOptions(watchlistId, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getUpdateWatchlistUrl = (watchlistId: string) => {
+  return `/api/v1/watchlists/${watchlistId}`
+}
+
+/**
+ * Rename the watchlist (owner only).
+ * @summary Update Watchlist
+ */
+export const updateWatchlist = async (
+  watchlistId: string,
+  watchlistUpdate: WatchlistUpdate,
+  options?: Parameters<typeof http>[1],
+): Promise<WatchlistResponse> => {
+  return http<WatchlistResponse>(getUpdateWatchlistUrl(watchlistId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(watchlistUpdate),
+  })
+}
+
+export const getUpdateWatchlistMutationKey = () => ['updateWatchlist'] as const
+
+export const getUpdateWatchlistMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateWatchlist>>,
+    TError,
+    UpdateWatchlistMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateWatchlist>>,
+  TError,
+  UpdateWatchlistMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateWatchlistMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateWatchlist>>,
+    UpdateWatchlistMutationVariables
+  > = (props) => {
+    const { watchlistId, data } = props ?? {}
+
+    return updateWatchlist(watchlistId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateWatchlistMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateWatchlist>>
+>
+export type UpdateWatchlistMutationBody = WatchlistUpdate
+export type UpdateWatchlistMutationError = ErrorType<ErrorResponse>
+export type UpdateWatchlistMutationVariables = {
+  watchlistId: string
+  data: WatchlistUpdate
+}
+
+/**
+ * Rename the watchlist (owner only).
+ * @summary Update Watchlist
+ */
+export const useUpdateWatchlist = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateWatchlist>>,
+      TError,
+      UpdateWatchlistMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateWatchlist>>,
+  TError,
+  UpdateWatchlistMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateWatchlistMutationOptions(options), queryClient)
+}
+
+export const getDeleteWatchlistUrl = (watchlistId: string) => {
+  return `/api/v1/watchlists/${watchlistId}`
+}
+
+/**
+ * Delete the watchlist with everything in it, for every member (owner only).
+ * @summary Delete Watchlist
+ */
+export const deleteWatchlist = async (
+  watchlistId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<void> => {
+  return http<void>(getDeleteWatchlistUrl(watchlistId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteWatchlistMutationKey = () => ['deleteWatchlist'] as const
+
+export const getDeleteWatchlistMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteWatchlist>>,
+    TError,
+    DeleteWatchlistMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteWatchlist>>,
+  TError,
+  DeleteWatchlistMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteWatchlistMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteWatchlist>>,
+    DeleteWatchlistMutationVariables
+  > = (props) => {
+    const { watchlistId } = props ?? {}
+
+    return deleteWatchlist(watchlistId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteWatchlistMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteWatchlist>>
+>
+
+export type DeleteWatchlistMutationError = ErrorType<ErrorResponse>
+export type DeleteWatchlistMutationVariables = { watchlistId: string }
+
+/**
+ * Delete the watchlist with everything in it, for every member (owner only).
+ * @summary Delete Watchlist
+ */
+export const useDeleteWatchlist = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteWatchlist>>,
+      TError,
+      DeleteWatchlistMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteWatchlist>>,
+  TError,
+  DeleteWatchlistMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteWatchlistMutationOptions(options), queryClient)
 }

@@ -63,7 +63,7 @@ The portal is a hub of sections (mini-apps): each user enables the sections they
 - Auth sessions record the client type; mobile sign-in later needs only one new endpoint (exchange a Google token from the native SDK for our session).
 - The OpenAPI schema is kept clean (clear operation names, documented errors), because Kotlin and Swift clients will be generated from it.
 - UUID primary keys and `updated_at` make offline sync possible later (offline logging in the gym is a likely need).
-- Lists are paginated; responses use ISO dates and codes instead of text.
+- Lists are paginated (`limit`, `offset`, `total`; `backend/app/schemas/pagination.py`); responses use ISO dates and codes instead of text.
 - Once the first app is installed, `/api/v1` is never broken.
 
 ## Repository layout
@@ -109,7 +109,7 @@ ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. Peopl
 
 **Watchlist** (shared by invitation, ratings are separate)
 - `watchlists`: id, owner_id, name, created_at, updated_at. When the owner's account is purged, the watchlist passes to its longest-standing member; with no other members it is deleted.
-- `watchlist_members`: watchlist_id, user_id, role (owner / member), created_at. The owner manages the watchlist and its people (rename, delete, invite, remove, transfer ownership); members add, edit and delete entries and labels and rate; anyone may leave. A `viewer` role may be added later.
+- `watchlist_members`: watchlist_id, user_id, role (owner / member), created_at. The owner manages the watchlist and its people (rename, delete, invite, remove, transfer ownership); members add, edit and delete entries and labels and rate; anyone may leave. When the owner leaves, the watchlist passes to its longest-standing member, as on account purge; the last member leaving deletes it. A `viewer` role may be added later.
 - `watchlist_invites`: id, watchlist_id, token_hash, created_by, expires_at, used_by, used_at. One-time and expiring. In the `invite` registration mode, a valid invite also lets a new person sign up.
 - `titles`: id, watchlist_id, title, kind (movie / series / cartoon / animated_series / anime), year, status (want / now / pause / done), tmdb_id, poster_path (TMDB image path; the client picks the size and loads it from TMDB), created_at, updated_at
 - `genres`: id, tmdb_id, name_en, name_ru. A fixed reference list (TMDB genres), filled by a migration; users cannot create genres.
@@ -117,7 +117,7 @@ ISO 8601 dates, weight in kg, time in seconds. All `id` columns are UUIDs. Peopl
 - `watchlist_labels`: id, watchlist_id, name, color, created_at. The watchlist's own labels, visible only to its members, not translated.
 - `title_labels`: title_id, label_id
 - `title_ratings`: title_id, user_id, rating (1-10), updated_at. Visible to all members of the watchlist (own rating, average, everyone's ratings).
-- Per-user limits come from settings (watchlists per owner, entries per watchlist, members, open invites, labels); exceeding one returns an error code.
+- Per-user limits come from settings (watchlists per owner `MAX_WATCHLISTS_PER_OWNER`; entries per watchlist, members, open invites and labels are added in their steps); exceeding one returns an error code.
 
 **Workouts** (personal)
 The program is stored in the database, not in code. `seed/` contains a sample program.
@@ -132,7 +132,7 @@ The program is stored in the database, not in code. `seed/` contains a sample pr
 ## API
 All paths are under `/api/v1`.
 - Auth: `GET /auth/google/start`, `GET /auth/google/callback`, `POST /auth/refresh`, `POST /auth/logout`, `GET/PATCH /auth/me`, `GET /auth/username-availability?username=`, `POST /auth/me/deletion` (schedules deletion of the account and all personal data after a grace period; confirmed by typing the email in the body, never in the URL), `DELETE /auth/me/deletion` (cancels it), `PUT/DELETE /auth/me/avatar` (upload or remove the avatar picture), `GET /avatars/{token}` (public: the picture by its unguessable address)
-- Watchlists and sharing: `GET/POST /watchlists`, `PATCH/DELETE /watchlists/{id}`, `PUT /watchlists/{id}/owner` (transfer ownership), `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}` (remove a member or leave), `GET/POST /watchlists/{id}/invites`, `DELETE /watchlists/{id}/invites/{invite_id}`, `GET /invites/{token}` (preview for a signed-in user: watchlist name, inviter), `POST /invites/{token}/accept`. No invite endpoint is public: a signed-out visitor signs in first and the invite survives the sign-in.
+- Watchlists and sharing: `GET/POST /watchlists`, `GET/PATCH/DELETE /watchlists/{id}`, `PUT /watchlists/{id}/owner` (transfer ownership), `GET /watchlists/{id}/members`, `DELETE /watchlists/{id}/members/{user_id}` (remove a member or leave), `GET/POST /watchlists/{id}/invites`, `DELETE /watchlists/{id}/invites/{invite_id}`, `GET /invites/{token}` (preview for a signed-in user: watchlist name, inviter), `POST /invites/{token}/accept`. No invite endpoint is public: a signed-out visitor signs in first and the invite survives the sign-in.
 - Watchlist entries: `GET/POST /titles` (filtered by `watchlist_id`), `PATCH/DELETE /titles/{id}`, `PUT/DELETE /titles/{id}/rating`, `GET /genres`, `GET/POST /watchlists/{id}/labels`, `PATCH/DELETE /labels/{id}`, `GET /media/search?q=`
 - Workouts: `GET/POST /sessions`, `PATCH/DELETE /sessions/{id}`, `PUT /sessions/{id}/sets`, `GET/PUT /body-weights`, `GET/PUT /program`
 - Bulk operations: `POST /sessions/bulk-status` (mark a period in one request)
@@ -259,7 +259,7 @@ Stages marked *(done)* are finished; the first unmarked stage is the current one
    4. Rate limiting (Backlog): counters in the database, for sign-in, uploads, invites and search.
    5. Invites: create, revoke, accept; one-time, expiring, stored as hashes; a signed-out visitor keeps the invite through Google sign-in; the `invite` mode signs up a new person; the invite shows the inviter's nickname; accepting enables the watchlist section.
    6. Titles, genres (fixed TMDB list in both languages, filled by a migration), labels and ratings tables, migration, demo data in `seed/`.
-   7. API: entries with filters and pagination, create, edit, delete, labels, ratings visible to members with the average; a test that ratings are per user.
+   7. API: entries with filters (including "not rated by me", for the quick rating screen in the Backlog) and pagination, create, edit, delete, labels, ratings visible to members with the average; a test that ratings are per user.
    8. TMDB: API key (author), search in the user's language, caching of localized data, posters loaded by the browser from TMDB (allowed in the CSP), required TMDB attribution, TMDB named in the privacy policy.
    9. Web: watchlists, the empty section screen (create a watchlist or ask for an invite), members, the invite page, entries, filters, add via search, status changes, ratings, labels.
    10. Opening sign-up by invitation: the full privacy policy (reviewed by the author), the privacy contact mailbox (author), the Google OAuth app out of Testing with brand verification (author, step-by-step instructions; check whether local development needs a separate Google project), the server switched to `invite`, a release.
@@ -295,4 +295,5 @@ Items that are not part of a roadmap stage. At the start of each stage, and when
 - **Welcome screen ideas.** Cards of the available sections, a landing page with screenshots. Trigger: the design pass or stage 13 (portfolio showcase).
 - **Section onboarding.** Each section gets its own short setup when the user starts using it (for example height and weight for workouts), instead of growing the first-visit onboarding (at most three screens). The watchlist section has none (an empty screen offers to create a watchlist). Trigger: stage 7.
 - **Design pass.** Work out the portal's own visual style with the author (colors, fonts, shapes, icons, section look) and apply it through the theme variables in `web/src/index.css` and the components in `web/src/components/ui/`. Until then the site uses a neutral shadcn/ui look. Trigger: when the author decides, preferably before the portfolio showcase.
+- **Quick rating of unrated titles.** A web screen opened by a button: it shows one title at a time that the user has not rated yet (poster, year, kind, genres, short description) with the rating choice (1-10) and a "skip" action; choosing a rating saves it and moves to the next title until none are left. Useful after an import brings many unrated titles. Needs a "not rated by me" filter on `GET /titles` (add it in step 6.7, so the screen needs no extra endpoint). The Telegram bot may offer the same flow through the same API (decided in stage 9). Trigger: after steps 6.9 (web) and 6.11 (import).
 - **LICENSE file.** The public repository has no license yet (MIT is the usual choice for a portfolio). Trigger: when the author decides; one small PR.

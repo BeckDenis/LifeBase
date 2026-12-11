@@ -66,6 +66,14 @@ class ErrorCode(StrEnum):
     # The nickname was changed recently; the profile says from when it can change again.
     USERNAME_CHANGE_TOO_SOON = "username_change_too_soon"
 
+    # Watchlists.
+    # No such watchlist, or the user is not a member (existence is not revealed).
+    WATCHLIST_NOT_FOUND = "watchlist_not_found"
+    # Only the owner of the watchlist may do this.
+    WATCHLIST_OWNER_ONLY = "watchlist_owner_only"
+    # The user already owns as many watchlists as the server allows.
+    WATCHLIST_LIMIT_REACHED = "watchlist_limit_reached"
+
 
 class ErrorDetail(BaseModel):
     """One problem in the request, for example a missing or invalid field."""

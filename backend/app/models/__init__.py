@@ -13,6 +13,7 @@ from app.models.user import (
     UserIdentity,
     UserSection,
 )
+from app.models.watchlist import Watchlist, WatchlistMember, WatchlistRole
 
 __all__ = [
     "AllowedEmail",
@@ -27,4 +28,7 @@ __all__ = [
     "User",
     "UserIdentity",
     "UserSection",
+    "Watchlist",
+    "WatchlistMember",
+    "WatchlistRole",
 ]

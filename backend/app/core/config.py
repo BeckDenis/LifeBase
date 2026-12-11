@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Directory for files users upload (avatars). A relative path is resolved from the
     # repository root. Keep it inside the backed-up data directory on the server.
     storage_dir: Path = Path("data/files")
+    # Per-user limits: generous for real use, they stop runaway clients and abuse.
+    # Watchlists one person may own.
+    max_watchlists_per_owner: int = Field(default=50, ge=1)
 
     @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
     @classmethod

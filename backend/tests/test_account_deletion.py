@@ -221,6 +221,7 @@ def test_purge_removes_all_of_the_users_data(
     client.patch(ME, json={"enabled_sections": ["workouts", "watchlist"]}, headers=user_a.headers)
     db_session.add(UserIdentity(user_id=user_a.user.id, provider=Provider.GOOGLE, subject="a-1"))
     db_session.commit()
+    client.post("/api/v1/watchlists", json={"name": "Demo list"}, headers=user_a.headers)
     client.put(
         "/api/v1/auth/me/avatar",
         files={"file": ("a.png", png(), "image/png")},
