@@ -1,3 +1,4 @@
+import { Clapperboard, Dumbbell } from 'lucide-react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useSearchParams } from 'react-router'
 import { ErrorCode } from '@/api/generated'
@@ -16,7 +17,10 @@ function isErrorCode(value: string): value is ErrorCode {
   return (Object.values(ErrorCode) as string[]).includes(value)
 }
 
-/** The first screen for visitors: sign in with Google. */
+/**
+ * The first screen for visitors and the portal's public homepage: what it is, Google
+ * sign-in and the privacy policy (Google's brand check looks for both).
+ */
 export function WelcomePage() {
   const { t, i18n } = useTranslation()
   const [params] = useSearchParams()
@@ -39,8 +43,18 @@ export function WelcomePage() {
         <div className="space-y-3">
           <img src="/favicon.svg" alt="" className="mx-auto size-16" />
           <h1 className="text-3xl font-semibold">LifeBase</h1>
-          <p className="text-muted-foreground">{t('app.tagline')}</p>
+          <p className="text-muted-foreground">{t('welcome.about')}</p>
         </div>
+        <ul className="space-y-2 text-left text-sm">
+          <li className="flex gap-3 rounded-lg border px-4 py-3">
+            <Clapperboard className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            {t('welcome.watchlists')}
+          </li>
+          <li className="flex gap-3 rounded-lg border px-4 py-3">
+            <Dumbbell className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            {t('welcome.workouts')}
+          </li>
+        </ul>
         {state?.deletionScheduledAt ? (
           <p role="status" className="rounded-lg border px-4 py-3 text-sm">
             {t('deletion.scheduled', {
@@ -75,6 +89,11 @@ export function WelcomePage() {
           </p>
         </div>
         <LanguageSwitcher />
+        <p className="text-sm">
+          <Link to="/privacy" className="underline underline-offset-2">
+            {t('welcome.privacy')}
+          </Link>
+        </p>
       </div>
     </FullScreen>
   )

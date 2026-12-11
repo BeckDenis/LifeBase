@@ -24,6 +24,23 @@ describe('WelcomePage', () => {
     ).toBeInTheDocument()
   })
 
+  it('describes the portal, as its public homepage', async () => {
+    fakeApi(null)
+    const user = userEvent.setup()
+    renderRoute('/welcome')
+
+    expect(
+      await screen.findByText(
+        'A private portal for friends and family, open by invitation.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText(/Shared watchlists/)).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Privacy policy' }))
+    expect(
+      screen.getByRole('heading', { name: 'Privacy policy' }),
+    ).toBeInTheDocument()
+  })
+
   it('explains why sign-in failed', async () => {
     fakeApi(null)
     renderRoute('/welcome?sign_in_error=registration_closed')
