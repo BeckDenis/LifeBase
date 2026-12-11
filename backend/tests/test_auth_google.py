@@ -7,6 +7,7 @@ import base64
 import hashlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -20,10 +21,22 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.http import get_http_client
 from app.main import create_app
-from app.models import AllowedEmail, AuthSession, Provider, Role, User, UserIdentity
+from app.models import (
+    AllowedEmail,
+    AuthSession,
+    Provider,
+    Role,
+    Section,
+    User,
+    UserIdentity,
+    WatchlistInvite,
+    WatchlistMember,
+)
 from app.models.common import utc_now
 from app.services import google_oidc
 from app.services.google_oidc import TOKEN_ENDPOINT
+from app.services.invites import create_invite
+from app.services.watchlists import create_watchlist
 
 CLIENT_ID = "made-up-client-id.apps.googleusercontent.com"
 START = "/api/v1/auth/google/start"
@@ -281,7 +294,7 @@ def test_email_not_on_the_allow_list_is_refused(
     assert count(db_session, User) == 0
 
 
-def test_invite_mode_refuses_new_people_until_invites_exist(
+def test_invite_mode_refuses_new_people_without_an_invite(
     client: TestClient,
     google: FakeGoogle,
     db_session: Session,
@@ -459,3 +472,144 @@ def test_http_client_dependency_yields_a_client() -> None:
     http = next(dependency)
     assert isinstance(http, httpx2.Client)
     http.close()
+
+
+# --- Signing in with an invite ------------------------------------------------------
+
+
+@dataclass
+class Invite:
+    watchlist_id: Any
+    invite_id: Any
+    token: str
+
+
+@pytest.fixture
+def owner_invite(db_session: Session) -> Invite:
+    """A watchlist of another person with one open invite."""
+    owner = User(email="owner@example.test", display_name="Owner", username="list_owner")
+    db_session.add(owner)
+    db_session.flush()
+    view = create_watchlist(db_session, owner, "Demo list", max_owned=50)
+    created = create_invite(
+        db_session,
+        view.watchlist,
+        owner,
+        lifetime=timedelta(days=7),
+        max_open=20,
+        max_members=50,
+    )
+    db_session.commit()
+    return Invite(view.watchlist.id, created.invite.id, created.token)
+
+
+def sign_in_with_invite(client: TestClient, google: FakeGoogle, token: str) -> httpx2.Response:
+    response = client.get(START, params={"invite": token}, follow_redirects=False)
+    assert response.status_code == 302
+    query = parse_qs(urlparse(response.headers["location"]).query)
+    google.nonce = query["nonce"][0]
+    result: httpx2.Response = client.get(
+        CALLBACK,
+        params={"code": "made-up-code", "state": query["state"][0]},
+        follow_redirects=False,
+    )
+    return result
+
+
+def landing(response: httpx2.Response) -> str:
+    assert response.status_code == 302
+    location = urlparse(response.headers["location"])
+    return location.path + (f"?{location.query}" if location.query else "")
+
+
+def new_user(db_session: Session) -> User | None:
+    db_session.expire_all()
+    return db_session.scalars(select(User).where(User.email == EMAIL)).one_or_none()
+
+
+def test_invite_mode_signs_up_a_new_person_who_joins_the_watchlist(
+    client: TestClient,
+    google: FakeGoogle,
+    db_session: Session,
+    owner_invite: Invite,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_setting(monkeypatch, "REGISTRATION_MODE", "invite")
+
+    response = sign_in_with_invite(client, google, owner_invite.token)
+
+    # Straight to the site: the invite is already accepted (onboarding comes next).
+    assert landing(response) == "/"
+    user = new_user(db_session)
+    assert user is not None
+    assert db_session.get(WatchlistMember, (owner_invite.watchlist_id, user.id)) is not None
+    assert [row.section for row in user.sections] == [Section.WATCHLIST]
+    invite = db_session.get(WatchlistInvite, owner_invite.invite_id)
+    assert invite is not None and invite.used_by == user.id
+    # The pending invite does not stay in the browser.
+    cookies = response.headers.get_list("set-cookie")
+    assert any(c.startswith("pending_invite=") and "Max-Age=0" in c for c in cookies)
+
+
+def test_invite_mode_refuses_a_used_or_expired_invite(
+    client: TestClient,
+    google: FakeGoogle,
+    db_session: Session,
+    owner_invite: Invite,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_setting(monkeypatch, "REGISTRATION_MODE", "invite")
+    invite = db_session.get(WatchlistInvite, owner_invite.invite_id)
+    assert invite is not None
+    invite.expires_at = utc_now() - timedelta(seconds=1)
+    db_session.commit()
+
+    assert_refused(
+        sign_in_with_invite(client, google, owner_invite.token), "registration_closed", db_session
+    )
+    assert new_user(db_session) is None
+
+
+def test_invite_mode_refuses_sign_up_into_a_full_watchlist(
+    client: TestClient,
+    google: FakeGoogle,
+    db_session: Session,
+    owner_invite: Invite,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_setting(monkeypatch, "REGISTRATION_MODE", "invite")
+    set_setting(monkeypatch, "MAX_WATCHLIST_MEMBERS", "1")
+
+    response = sign_in_with_invite(client, google, owner_invite.token)
+
+    assert_refused(response, "watchlist_member_limit_reached", db_session)
+    # Nothing is left half-done: no account, the invite stays open.
+    assert new_user(db_session) is None
+    invite = db_session.get(WatchlistInvite, owner_invite.invite_id)
+    assert invite is not None and invite.used_at is None
+
+
+def test_an_existing_user_with_an_invite_lands_on_the_invite_page(
+    client: TestClient,
+    google: FakeGoogle,
+    db_session: Session,
+    owner_invite: Invite,
+    allowed: None,
+) -> None:
+    response = sign_in_with_invite(client, google, owner_invite.token)
+
+    # They see where the invite leads and accept it there.
+    assert landing(response) == f"/invite/{owner_invite.token}"
+    user = new_user(db_session)
+    assert user is not None
+    assert db_session.get(WatchlistMember, (owner_invite.watchlist_id, user.id)) is None
+
+
+def test_a_malformed_invite_is_not_kept(
+    client: TestClient, google: FakeGoogle, db_session: Session, allowed: None
+) -> None:
+    response = client.get(START, params={"invite": "bad token!"}, follow_redirects=False)
+
+    cookies = response.headers.get_list("set-cookie")
+    assert not any(c.startswith("pending_invite=") and "Max-Age=0" not in c for c in cookies)
+    assert landing(sign_in(client, google)) == "/"

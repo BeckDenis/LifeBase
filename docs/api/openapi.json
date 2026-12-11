@@ -62,8 +62,26 @@
           "auth"
         ],
         "summary": "Start",
-        "description": "Send the browser to Google's sign-in page.\n\nToo many attempts from one address return to the site with\n`?sign_in_error=rate_limited`.",
+        "description": "Send the browser to Google's sign-in page.\n\n`invite`: the token of a watchlist invite the visitor arrived with. It is kept\nthrough the sign-in: in the \"invite\" registration mode it lets a new person sign up\n(they join the watchlist at once); otherwise the browser comes back to the invite\npage to accept it. Too many attempts from one address return to the site with\n`?sign_in_error=rate_limited`.",
         "operationId": "start_google_sign_in",
+        "parameters": [
+          {
+            "name": "invite",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invite"
+            }
+          }
+        ],
         "responses": {
           "302": {
             "description": "Successful Response"
@@ -107,7 +125,7 @@
           "auth"
         ],
         "summary": "Callback",
-        "description": "Google sends the browser back here. Signs the user in and returns them to the site.\n\nEvery failure redirects to the site with `?sign_in_error=<code>`.",
+        "description": "Google sends the browser back here. Signs the user in and returns them to the site.\n\nEvery failure redirects to the site with `?sign_in_error=<code>`. With an invite\nthat the person has not joined by yet, the browser goes to the invite page.",
         "operationId": "finish_google_sign_in",
         "parameters": [
           {

@@ -7,6 +7,7 @@ not commit: the caller does.
 """
 
 import hashlib
+import re
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -26,6 +27,11 @@ from app.models import (
 from app.models.common import utc_now
 from app.services.profile import set_enabled_sections
 from app.services.watchlists import get_membership, member_count
+
+# The website page that opens an invite link (web/src: route /invite/:token).
+INVITE_PAGE_PATH = "/invite/"
+# Shape of a token as create_invite makes it; anything else is not looked up.
+TOKEN_PATTERN = re.compile(r"^[A-Za-z0-9_-]{20,100}$")
 
 
 class InviteNotFoundError(Exception):
@@ -193,3 +199,15 @@ def purge_closed(session: Session, now: datetime | None = None) -> int:
         )
     )
     return int(getattr(result, "rowcount", 0) or 0)
+
+
+def used_by(session: Session, token: str, user_id: uuid.UUID) -> bool:
+    """Whether this person has already joined by this invite."""
+    return (
+        session.scalar(
+            select(WatchlistInvite.id).where(
+                WatchlistInvite.token_hash == hash_token(token), WatchlistInvite.used_by == user_id
+            )
+        )
+        is not None
+    )

@@ -359,6 +359,10 @@ export interface WatchlistUpdate {
   name: string
 }
 
+export type StartGoogleSignInParams = {
+  invite?: string | null
+}
+
 export type FinishGoogleSignInParams = {
   code?: string | null
   state?: string | null
@@ -608,50 +612,72 @@ export function useGetHealth<
   return withQueryKey(query, queryOptions.queryKey)
 }
 
-export const getStartGoogleSignInUrl = () => {
-  return `/api/v1/auth/google/start`
+export const getStartGoogleSignInUrl = (params?: StartGoogleSignInParams) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/auth/google/start?${stringifiedParams}`
+    : `/api/v1/auth/google/start`
 }
 
 /**
  * Send the browser to Google's sign-in page.
  *
- * Too many attempts from one address return to the site with
+ * `invite`: the token of a watchlist invite the visitor arrived with. It is kept
+ * through the sign-in: in the "invite" registration mode it lets a new person sign up
+ * (they join the watchlist at once); otherwise the browser comes back to the invite
+ * page to accept it. Too many attempts from one address return to the site with
  * `?sign_in_error=rate_limited`.
  * @summary Start
  */
 export const startGoogleSignIn = async (
+  params?: StartGoogleSignInParams,
   options?: Parameters<typeof http>[1],
 ): Promise<unknown> => {
-  return http<unknown>(getStartGoogleSignInUrl(), {
+  return http<unknown>(getStartGoogleSignInUrl(params), {
     ...options,
     method: 'GET',
   })
 }
 
-export const getStartGoogleSignInQueryKey = () => {
-  return [`/api/v1/auth/google/start`] as const
+export const getStartGoogleSignInQueryKey = (
+  params?: StartGoogleSignInParams,
+) => {
+  return [`/api/v1/auth/google/start`, ...(params ? [params] : [])] as const
 }
 
 export const getStartGoogleSignInQueryOptions = <
   TData = Awaited<ReturnType<typeof startGoogleSignIn>>,
   TError = ErrorType<void | ErrorResponse>,
->(options?: {
-  query?: Partial<
-    UseQueryOptions<
-      Awaited<ReturnType<typeof startGoogleSignIn>>,
-      TError,
-      TData
+>(
+  params?: StartGoogleSignInParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof startGoogleSignIn>>,
+        TError,
+        TData
+      >
     >
-  >
-  request?: SecondParameter<typeof http>
-}) => {
+    request?: SecondParameter<typeof http>
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {}
 
-  const queryKey = queryOptions?.queryKey ?? getStartGoogleSignInQueryKey()
+  const queryKey =
+    queryOptions?.queryKey ?? getStartGoogleSignInQueryKey(params)
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof startGoogleSignIn>>
-  > = ({ signal }) => startGoogleSignIn({ signal, ...requestOptions })
+  > = ({ signal }) => startGoogleSignIn(params, { signal, ...requestOptions })
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof startGoogleSignIn>>,
@@ -668,7 +694,10 @@ export type StartGoogleSignInQueryError = ErrorType<void | ErrorResponse>
 /**
  * Send the browser to Google's sign-in page.
  *
- * Too many attempts from one address return to the site with
+ * `invite`: the token of a watchlist invite the visitor arrived with. It is kept
+ * through the sign-in: in the "invite" registration mode it lets a new person sign up
+ * (they join the watchlist at once); otherwise the browser comes back to the invite
+ * page to accept it. Too many attempts from one address return to the site with
  * `?sign_in_error=rate_limited`.
  * @summary Start
  */
@@ -676,6 +705,7 @@ export function useStartGoogleSignIn<
   TData = Awaited<ReturnType<typeof startGoogleSignIn>>,
   TError = ErrorType<void | ErrorResponse>,
 >(
+  params: undefined | StartGoogleSignInParams,
   options: {
     query: Partial<
       UseQueryOptions<
@@ -701,7 +731,10 @@ export function useStartGoogleSignIn<
 /**
  * Send the browser to Google's sign-in page.
  *
- * Too many attempts from one address return to the site with
+ * `invite`: the token of a watchlist invite the visitor arrived with. It is kept
+ * through the sign-in: in the "invite" registration mode it lets a new person sign up
+ * (they join the watchlist at once); otherwise the browser comes back to the invite
+ * page to accept it. Too many attempts from one address return to the site with
  * `?sign_in_error=rate_limited`.
  * @summary Start
  */
@@ -709,6 +742,7 @@ export function useStartGoogleSignIn<
   TData = Awaited<ReturnType<typeof startGoogleSignIn>>,
   TError = ErrorType<void | ErrorResponse>,
 >(
+  params?: StartGoogleSignInParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
@@ -734,7 +768,10 @@ export function useStartGoogleSignIn<
 /**
  * Send the browser to Google's sign-in page.
  *
- * Too many attempts from one address return to the site with
+ * `invite`: the token of a watchlist invite the visitor arrived with. It is kept
+ * through the sign-in: in the "invite" registration mode it lets a new person sign up
+ * (they join the watchlist at once); otherwise the browser comes back to the invite
+ * page to accept it. Too many attempts from one address return to the site with
  * `?sign_in_error=rate_limited`.
  * @summary Start
  */
@@ -742,6 +779,7 @@ export function useStartGoogleSignIn<
   TData = Awaited<ReturnType<typeof startGoogleSignIn>>,
   TError = ErrorType<void | ErrorResponse>,
 >(
+  params?: StartGoogleSignInParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
@@ -759,7 +797,10 @@ export function useStartGoogleSignIn<
 /**
  * Send the browser to Google's sign-in page.
  *
- * Too many attempts from one address return to the site with
+ * `invite`: the token of a watchlist invite the visitor arrived with. It is kept
+ * through the sign-in: in the "invite" registration mode it lets a new person sign up
+ * (they join the watchlist at once); otherwise the browser comes back to the invite
+ * page to accept it. Too many attempts from one address return to the site with
  * `?sign_in_error=rate_limited`.
  * @summary Start
  */
@@ -767,6 +808,7 @@ export function useStartGoogleSignIn<
   TData = Awaited<ReturnType<typeof startGoogleSignIn>>,
   TError = ErrorType<void | ErrorResponse>,
 >(
+  params?: StartGoogleSignInParams,
   options?: {
     query?: Partial<
       UseQueryOptions<
@@ -781,7 +823,7 @@ export function useStartGoogleSignIn<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>
 } {
-  const queryOptions = getStartGoogleSignInQueryOptions(options)
+  const queryOptions = getStartGoogleSignInQueryOptions(params, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
@@ -810,7 +852,8 @@ export const getFinishGoogleSignInUrl = (params?: FinishGoogleSignInParams) => {
 /**
  * Google sends the browser back here. Signs the user in and returns them to the site.
  *
- * Every failure redirects to the site with `?sign_in_error=<code>`.
+ * Every failure redirects to the site with `?sign_in_error=<code>`. With an invite
+ * that the person has not joined by yet, the browser goes to the invite page.
  * @summary Callback
  */
 export const finishGoogleSignIn = async (
@@ -869,7 +912,8 @@ export type FinishGoogleSignInQueryError = ErrorType<void | ErrorResponse>
 /**
  * Google sends the browser back here. Signs the user in and returns them to the site.
  *
- * Every failure redirects to the site with `?sign_in_error=<code>`.
+ * Every failure redirects to the site with `?sign_in_error=<code>`. With an invite
+ * that the person has not joined by yet, the browser goes to the invite page.
  * @summary Callback
  */
 export function useFinishGoogleSignIn<
@@ -902,7 +946,8 @@ export function useFinishGoogleSignIn<
 /**
  * Google sends the browser back here. Signs the user in and returns them to the site.
  *
- * Every failure redirects to the site with `?sign_in_error=<code>`.
+ * Every failure redirects to the site with `?sign_in_error=<code>`. With an invite
+ * that the person has not joined by yet, the browser goes to the invite page.
  * @summary Callback
  */
 export function useFinishGoogleSignIn<
@@ -935,7 +980,8 @@ export function useFinishGoogleSignIn<
 /**
  * Google sends the browser back here. Signs the user in and returns them to the site.
  *
- * Every failure redirects to the site with `?sign_in_error=<code>`.
+ * Every failure redirects to the site with `?sign_in_error=<code>`. With an invite
+ * that the person has not joined by yet, the browser goes to the invite page.
  * @summary Callback
  */
 export function useFinishGoogleSignIn<
@@ -960,7 +1006,8 @@ export function useFinishGoogleSignIn<
 /**
  * Google sends the browser back here. Signs the user in and returns them to the site.
  *
- * Every failure redirects to the site with `?sign_in_error=<code>`.
+ * Every failure redirects to the site with `?sign_in_error=<code>`. With an invite
+ * that the person has not joined by yet, the browser goes to the invite page.
  * @summary Callback
  */
 export function useFinishGoogleSignIn<

@@ -25,6 +25,7 @@ from app.schemas.errors import ErrorCode, ErrorResponse
 from app.services import google_oidc
 from app.services.auth_sessions import create_session
 from app.services.google_oidc import SignInError
+from app.services.invites import INVITE_PAGE_PATH, TOKEN_PATTERN, used_by
 from app.services.sign_in import resolve_user
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,8 @@ router = APIRouter(prefix="/auth/google", tags=["auth"])
 
 # Holds state, nonce and the PKCE verifier between start and callback.
 FLOW_COOKIE = "google_sign_in"
+# The watchlist invite a visitor arrived with, kept through the sign-in (its token).
+INVITE_COOKIE = "pending_invite"
 # Where the browser lands after signing in: the web app.
 AFTER_SIGN_IN_PATH = "/"
 # Rate-limit bucket shared by start and callback, counted per client address.
@@ -44,10 +47,13 @@ def _configured(settings: Settings) -> tuple[str, SecretStr, SecretStr] | None:
     return None
 
 
-def _back_to_site(settings: Settings, error: ErrorCode | None = None) -> RedirectResponse:
+def _back_to_site(
+    settings: Settings, error: ErrorCode | None = None, path: str = AFTER_SIGN_IN_PATH
+) -> RedirectResponse:
     query = f"?{urlencode({'sign_in_error': error.value})}" if error else ""
-    response = RedirectResponse(settings.public_url + AFTER_SIGN_IN_PATH + query, status_code=302)
+    response = RedirectResponse(settings.public_url + path + query, status_code=302)
     delete_cookie(response, FLOW_COOKIE, settings)
+    delete_cookie(response, INVITE_COOKIE, settings)
     return response
 
 
@@ -62,10 +68,14 @@ def start(
     http_request: Request,
     settings: Annotated[Settings, Depends(get_settings)],
     db: Annotated[Session, Depends(get_db)],
+    invite: str | None = None,
 ) -> RedirectResponse:
     """Send the browser to Google's sign-in page.
 
-    Too many attempts from one address return to the site with
+    `invite`: the token of a watchlist invite the visitor arrived with. It is kept
+    through the sign-in: in the "invite" registration mode it lets a new person sign up
+    (they join the watchlist at once); otherwise the browser comes back to the invite
+    page to accept it. Too many attempts from one address return to the site with
     `?sign_in_error=rate_limited`.
     """
     config = _configured(settings)
@@ -81,6 +91,10 @@ def start(
     max_age = int(google_oidc.FLOW_TTL.total_seconds())
     # Lax: the cookie comes back on Google's top-level redirect to the callback.
     set_cookie(response, FLOW_COOKIE, request.flow_cookie, max_age, settings)
+    if invite is not None and TOKEN_PATTERN.match(invite):
+        set_cookie(response, INVITE_COOKIE, invite, max_age, settings)
+    else:
+        delete_cookie(response, INVITE_COOKIE, settings)
     return response
 
 
@@ -101,7 +115,8 @@ def callback(
 ) -> RedirectResponse:
     """Google sends the browser back here. Signs the user in and returns them to the site.
 
-    Every failure redirects to the site with `?sign_in_error=<code>`.
+    Every failure redirects to the site with `?sign_in_error=<code>`. With an invite
+    that the person has not joined by yet, the browser goes to the invite page.
     """
     config = _configured(settings)
     if config is None:
@@ -119,6 +134,7 @@ def callback(
         return _back_to_site(settings, ErrorCode.SIGN_IN_FAILED)
 
     client_id, client_secret, secret_key = config
+    invite = read_cookie(http_request, INVITE_COOKIE)
     try:
         identity = google_oidc.finish(
             http,
@@ -137,6 +153,8 @@ def callback(
             email=identity.email,
             name=identity.name,
             mode=settings.registration_mode,
+            invite_token=invite,
+            max_members=settings.max_watchlist_members,
         )
     except SignInError as sign_in_error:
         db.rollback()
@@ -145,6 +163,9 @@ def callback(
 
     tokens = create_session(db, user, ClientType.WEB, secret_key)
     db.commit()
-    response = _back_to_site(settings)
+    path = AFTER_SIGN_IN_PATH
+    if invite is not None and not used_by(db, invite, user.id):
+        path = INVITE_PAGE_PATH + invite
+    response = _back_to_site(settings, path=path)
     set_session_cookies(response, tokens, settings)
     return response

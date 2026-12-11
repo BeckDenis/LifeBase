@@ -26,6 +26,7 @@ from app.schemas.watchlists import (
     WatchlistUpdate,
 )
 from app.services.invites import (
+    INVITE_PAGE_PATH,
     InviteLimitError,
     InviteNotFoundError,
     MemberLimitError,
@@ -46,9 +47,6 @@ from app.services.watchlists import (
 )
 
 router = APIRouter(prefix="/watchlists", tags=["watchlists"])
-
-# The website page that opens an invite link (web/src: route /invite/:token).
-INVITE_PAGE_PATH = "/invite/"
 _limit_invites = limit_per_user("invites", lambda settings: settings.rate_limit_invites)
 
 NOT_FOUND_RESPONSE: dict[int | str, dict[str, Any]] = {
