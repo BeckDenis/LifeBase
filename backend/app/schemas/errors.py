@@ -73,6 +73,8 @@ class ErrorCode(StrEnum):
     WATCHLIST_OWNER_ONLY = "watchlist_owner_only"
     # The user already owns as many watchlists as the server allows.
     WATCHLIST_LIMIT_REACHED = "watchlist_limit_reached"
+    # The person is not a member of this watchlist.
+    WATCHLIST_MEMBER_NOT_FOUND = "watchlist_member_not_found"
 
 
 class ErrorDetail(BaseModel):
