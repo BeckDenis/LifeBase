@@ -92,6 +92,12 @@ class ErrorCode(StrEnum):
     TITLE_LIMIT_REACHED = "title_limit_reached"
     # A genre ID that is not in the fixed genre list.
     GENRE_NOT_FOUND = "genre_not_found"
+    # No such label in this watchlist, or the user is not a member.
+    LABEL_NOT_FOUND = "label_not_found"
+    # The watchlist already has a label with this name (letter case ignored).
+    LABEL_ALREADY_EXISTS = "label_already_exists"
+    # The watchlist has as many labels as allowed.
+    LABEL_LIMIT_REACHED = "label_limit_reached"
 
 
 class ErrorDetail(BaseModel):

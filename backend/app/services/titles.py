@@ -1,4 +1,4 @@
-"""Watchlist entries: listing with filters, adding, editing, deleting.
+"""Watchlist entries: listing with filters, adding, editing, deleting, rating.
 
 Every entry is reached through its watchlist's membership: a person outside the
 watchlist gets "not found". Functions do not commit: the caller does.
@@ -15,8 +15,19 @@ from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import UnaryExpression
 
-from app.models import Genre, Title, TitleGenre, TitleKind, TitleStatus, WatchlistMember
+from app.models import (
+    Genre,
+    Title,
+    TitleGenre,
+    TitleKind,
+    TitleLabel,
+    TitleRating,
+    TitleStatus,
+    User,
+    WatchlistMember,
+)
 from app.models.common import utc_now
+from app.services.labels import labels_of_watchlist
 
 
 class TitleDuplicateError(Exception):
@@ -38,6 +49,8 @@ class TitleSort(StrEnum):
     YEAR_NEWEST = "year_newest"
     YEAR_OLDEST = "year_oldest"
     WATCHED_RECENTLY = "watched_recently"
+    # Highest average rating first; unrated entries last.
+    TOP_RATED = "top_rated"
 
 
 @dataclass(frozen=True)
@@ -45,9 +58,31 @@ class TitleFilters:
     statuses: Sequence[TitleStatus] = field(default_factory=tuple)
     kinds: Sequence[TitleKind] = field(default_factory=tuple)
     genre_id: uuid.UUID | None = None
+    label_id: uuid.UUID | None = None
     # Part of the title or the original title, in any letter case.
     query: str | None = None
+    # Only entries this user has not rated (the quick rating screen).
+    not_rated_by: uuid.UUID | None = None
     sort: TitleSort = TitleSort.NEWEST
+
+
+@dataclass(frozen=True)
+class TitleView:
+    """An entry with its ratings as one member sees them."""
+
+    title: Title
+    my_rating: int | None
+    average_rating: float | None
+    rating_count: int
+
+
+def _average_rating() -> Any:
+    return (
+        select(func.avg(TitleRating.rating))
+        .where(TitleRating.title_id == Title.id)
+        .correlate(Title)
+        .scalar_subquery()
+    )
 
 
 def _today() -> date:
@@ -68,6 +103,8 @@ def _order(sort: TitleSort) -> list[UnaryExpression[Any] | ColumnElement[Any]]:
             order = [Title.year.asc().nulls_last(), func.lower(Title.title)]
         case TitleSort.WATCHED_RECENTLY:
             order = [Title.watched_on.desc().nulls_last(), Title.created_at.desc()]
+        case TitleSort.TOP_RATED:
+            order = [_average_rating().desc().nulls_last(), func.lower(Title.title)]
     # A stable order, so pages do not overlap.
     return [*order, Title.id]
 
@@ -77,9 +114,10 @@ def list_titles(
     watchlist_id: uuid.UUID,
     filters: TitleFilters,
     *,
+    viewer_id: uuid.UUID,
     limit: int,
     offset: int,
-) -> tuple[list[Title], int]:
+) -> tuple[list[TitleView], int]:
     """The watchlist's entries matching the filters, one page, and how many match."""
     conditions: list[ColumnElement[bool]] = [Title.watchlist_id == watchlist_id]
     if filters.statuses:
@@ -90,6 +128,16 @@ def list_titles(
         conditions.append(
             Title.id.in_(select(TitleGenre.title_id).where(TitleGenre.genre_id == filters.genre_id))
         )
+    if filters.label_id is not None:
+        conditions.append(
+            Title.id.in_(select(TitleLabel.title_id).where(TitleLabel.label_id == filters.label_id))
+        )
+    if filters.not_rated_by is not None:
+        conditions.append(
+            Title.id.not_in(
+                select(TitleRating.title_id).where(TitleRating.user_id == filters.not_rated_by)
+            )
+        )
     if filters.query:
         needle = filters.query.lower()
         conditions.append(
@@ -99,13 +147,79 @@ def list_titles(
     titles = session.scalars(
         select(Title)
         .where(*conditions)
-        .options(selectinload(Title.genres))
+        .options(selectinload(Title.genres), selectinload(Title.labels))
         .order_by(*_order(filters.sort))
         .limit(limit)
         .offset(offset)
     ).all()
     total = session.scalar(select(func.count()).select_from(Title).where(*conditions)) or 0
-    return list(titles), total
+    return views_of(session, titles, viewer_id), total
+
+
+def views_of(session: Session, titles: Sequence[Title], viewer_id: uuid.UUID) -> list[TitleView]:
+    """Ratings for a page of entries in two queries: averages and the viewer's own."""
+    ids = [title.id for title in titles]
+    if not ids:
+        return []
+    stats = {
+        title_id: (float(average), int(count))
+        for title_id, average, count in session.execute(
+            select(TitleRating.title_id, func.avg(TitleRating.rating), func.count())
+            .where(TitleRating.title_id.in_(ids))
+            .group_by(TitleRating.title_id)
+        )
+    }
+    mine: dict[uuid.UUID, int] = {
+        title_id: rating
+        for title_id, rating in session.execute(
+            select(TitleRating.title_id, TitleRating.rating).where(
+                TitleRating.title_id.in_(ids), TitleRating.user_id == viewer_id
+            )
+        )
+    }
+    views = []
+    for title in titles:
+        average, count = stats.get(title.id, (None, 0))
+        views.append(TitleView(title, mine.get(title.id), average, count))
+    return views
+
+
+def view_of(session: Session, title: Title, viewer_id: uuid.UUID) -> TitleView:
+    return views_of(session, [title], viewer_id)[0]
+
+
+def set_rating(session: Session, title: Title, user_id: uuid.UUID, rating: int) -> None:
+    existing = session.get(TitleRating, (title.id, user_id))
+    if existing is None:
+        session.add(TitleRating(title_id=title.id, user_id=user_id, rating=rating))
+    else:
+        existing.rating = rating
+    session.flush()
+
+
+def remove_rating(session: Session, title: Title, user_id: uuid.UUID) -> None:
+    existing = session.get(TitleRating, (title.id, user_id))
+    if existing is not None:
+        session.delete(existing)
+        session.flush()
+
+
+def list_ratings(
+    session: Session, title_id: uuid.UUID, *, limit: int, offset: int
+) -> tuple[list[tuple[TitleRating, User]], int]:
+    """Everyone's ratings of an entry, latest first, with the people who gave them."""
+    rows = session.execute(
+        select(TitleRating, User)
+        .join(User, User.id == TitleRating.user_id)
+        .where(TitleRating.title_id == title_id)
+        .order_by(TitleRating.updated_at.desc(), TitleRating.user_id)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    total = session.scalar(
+        select(func.count()).select_from(TitleRating).where(TitleRating.title_id == title_id)
+    )
+    return [(rating, user) for rating, user in rows], total or 0
 
 
 def get_title_for_member(session: Session, title_id: uuid.UUID, user_id: uuid.UUID) -> Title | None:
@@ -142,6 +256,7 @@ def create_title(
     watchlist_id: uuid.UUID,
     values: dict[str, Any],
     genre_ids: Sequence[uuid.UUID],
+    label_ids: Sequence[uuid.UUID],
     *,
     max_titles: int,
     today: date | None = None,
@@ -166,6 +281,7 @@ def create_title(
             raise TitleDuplicateError
     title = Title(watchlist_id=watchlist_id, **values)
     title.genres = _genres(session, genre_ids)
+    title.labels = labels_of_watchlist(session, watchlist_id, label_ids)
     _fill_watch_date(title, today or _today())
     session.add(title)
     session.flush()
@@ -177,6 +293,7 @@ def update_title(
     title: Title,
     changes: dict[str, Any],
     genre_ids: Sequence[uuid.UUID] | None,
+    label_ids: Sequence[uuid.UUID] | None = None,
     *,
     today: date | None = None,
 ) -> Title:
@@ -185,8 +302,10 @@ def update_title(
         setattr(title, name, value)
     if genre_ids is not None:
         title.genres = _genres(session, genre_ids)
+    if label_ids is not None:
+        title.labels = labels_of_watchlist(session, title.watchlist_id, label_ids)
     _fill_watch_date(title, today or _today())
-    # Changing only the genres does not touch the row itself; clients sync by updated_at.
+    # Changing only genres or labels does not touch the row itself; clients sync by updated_at.
     title.updated_at = utc_now()
     session.flush()
     return title

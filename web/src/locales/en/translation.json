@@ -166,6 +166,9 @@
     "title_not_found": "This entry does not exist or you are not in its list.",
     "title_already_in_watchlist": "This title is already in the list.",
     "title_limit_reached": "This list already has the maximum number of entries.",
-    "genre_not_found": "One of the chosen genres does not exist. Reload the page and try again."
+    "genre_not_found": "One of the chosen genres does not exist. Reload the page and try again.",
+    "label_not_found": "This label does not exist or belongs to another list.",
+    "label_already_exists": "This list already has a label with this name.",
+    "label_limit_reached": "This list already has the maximum number of labels. Delete one you no longer need."
   }
 }

@@ -9,7 +9,17 @@ from fastapi import APIRouter, Depends, FastAPI
 from app.core.csrf import register_csrf_protection
 from app.core.errors import AUTH_ERROR_RESPONSES, COMMON_ERROR_RESPONSES, register_error_handlers
 from app.core.security import require_auth
-from app.routers import auth, auth_google, auth_tokens, avatars, health, invites, titles, watchlists
+from app.routers import (
+    auth,
+    auth_google,
+    auth_tokens,
+    avatars,
+    health,
+    invites,
+    labels,
+    titles,
+    watchlists,
+)
 
 API_V1_PREFIX = "/api/v1"
 # The API contract's name and version in the OpenAPI schema. Constant, not from settings:
@@ -31,6 +41,7 @@ PROTECTED_ROUTERS: list[APIRouter] = [
     watchlists.router,
     invites.router,
     titles.router,
+    labels.router,
 ]
 
 

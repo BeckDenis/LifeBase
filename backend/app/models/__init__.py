@@ -5,6 +5,7 @@ from app.models.base import Base
 from app.models.rate_limit import RateLimitCounter
 from app.models.title import (
     Genre,
+    LabelColor,
     Title,
     TitleGenre,
     TitleKind,
@@ -33,6 +34,7 @@ __all__ = [
     "Base",
     "ClientType",
     "Genre",
+    "LabelColor",
     "Locale",
     "Provider",
     "RateLimitCounter",

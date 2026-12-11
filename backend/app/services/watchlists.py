@@ -9,10 +9,10 @@ them, always together. Functions do not commit: the caller does.
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import User, Watchlist, WatchlistMember, WatchlistRole
+from app.models import Title, TitleRating, User, Watchlist, WatchlistMember, WatchlistRole
 
 
 class WatchlistLimitError(Exception):
@@ -108,13 +108,20 @@ def list_watchlists(
 def leave_watchlist(session: Session, watchlist: Watchlist, user_id: uuid.UUID) -> None:
     """Take a person out of a watchlist.
 
-    When the owner leaves, the longest-standing member becomes the owner; when the last
-    member leaves, the watchlist is deleted with everything in it.
+    Their ratings in this watchlist go with them, so averages count current members
+    only. When the owner leaves, the longest-standing member becomes the owner; when the
+    last member leaves, the watchlist is deleted with everything in it.
     """
     membership = get_membership(session, watchlist.id, user_id)
     if membership is None:
         return
     was_owner = membership.role == WatchlistRole.OWNER
+    session.execute(
+        delete(TitleRating).where(
+            TitleRating.user_id == user_id,
+            TitleRating.title_id.in_(select(Title.id).where(Title.watchlist_id == watchlist.id)),
+        )
+    )
     session.delete(membership)
     session.flush()
     successor = session.scalars(

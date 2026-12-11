@@ -6,9 +6,13 @@ from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.models import Genre, Title, TitleKind, TitleStatus, TmdbMediaType
+from app.models import Genre, TitleKind, TitleRating, TitleStatus, TmdbMediaType, User
 from app.models.title import NOTE_MAX_LENGTH, TITLE_MAX_LENGTH
+from app.schemas.labels import LabelBrief
 from app.schemas.pagination import PageInfo
+from app.services.avatars import avatar_url
+from app.services.profile import DefaultAvatar
+from app.services.titles import TitleView
 
 TitleText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TITLE_MAX_LENGTH)
@@ -38,7 +42,7 @@ class GenreResponse(BaseModel):
 
 class TitleResponse(BaseModel):
     """An entry as the watchlist's members see it. Status, note, watch date and series
-    progress are shared by all members."""
+    progress are shared by all members; ratings are per member."""
 
     id: uuid.UUID
     watchlist_id: uuid.UUID
@@ -57,11 +61,16 @@ class TitleResponse(BaseModel):
     season: int | None
     episode: int | None
     genres: list[GenreResponse]
+    labels: list[LabelBrief]
+    my_rating: int | None = Field(description="The signed-in member's rating, 1-10.")
+    average_rating: float | None = Field(description="Average of the members' ratings.")
+    rating_count: int = Field(description="How many members rated the entry.")
     created_at: datetime
     updated_at: datetime
 
     @classmethod
-    def of(cls, title: Title) -> "TitleResponse":
+    def of(cls, view: TitleView) -> "TitleResponse":
+        title = view.title
         return cls(
             id=title.id,
             watchlist_id=title.watchlist_id,
@@ -78,6 +87,10 @@ class TitleResponse(BaseModel):
             season=title.season,
             episode=title.episode,
             genres=[GenreResponse.of(genre) for genre in title.genres],
+            labels=[LabelBrief.of(label) for label in title.labels],
+            my_rating=view.my_rating,
+            average_rating=None if view.average_rating is None else round(view.average_rating, 2),
+            rating_count=view.rating_count,
             created_at=title.created_at,
             updated_at=title.updated_at,
         )
@@ -111,6 +124,7 @@ class TitleCreate(_TitleFields):
     tmdb_id: TmdbId | None = None
     poster_path: PosterPath | None = None
     genre_ids: list[uuid.UUID] = Field(default_factory=list, max_length=30)
+    label_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")
     def _tmdb_id_with_type(self) -> Self:
@@ -128,6 +142,7 @@ class TitleUpdate(_TitleFields):
     status: TitleStatus | None = None
     poster_path: PosterPath | None = None
     genre_ids: list[uuid.UUID] | None = Field(default=None, max_length=30)
+    label_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
 
     @model_validator(mode="after")
     def _required_fields_not_cleared(self) -> Self:
@@ -135,3 +150,39 @@ class TitleUpdate(_TitleFields):
             if name in self.model_fields_set and getattr(self, name) is None:
                 raise ValueError(f"{name} cannot be null")
         return self
+
+
+class RatingSet(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    rating: int = Field(ge=1, le=10)
+
+
+class RatingResponse(BaseModel):
+    """One member's rating, with who gave it. Never the email."""
+
+    user_id: uuid.UUID
+    display_name: str
+    username: str
+    default_avatar: DefaultAvatar | None
+    avatar_url: str | None
+    rating: int
+    updated_at: datetime
+
+    @classmethod
+    def of(cls, rating: TitleRating, user: User) -> "RatingResponse":
+        return cls(
+            user_id=user.id,
+            display_name=user.display_name,
+            username=user.username,
+            default_avatar=None
+            if user.default_avatar is None
+            else DefaultAvatar(user.default_avatar),
+            avatar_url=avatar_url(user.avatar_token),
+            rating=rating.rating,
+            updated_at=rating.updated_at,
+        )
+
+
+class RatingPage(PageInfo):
+    items: list[RatingResponse]

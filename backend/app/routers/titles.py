@@ -1,4 +1,5 @@
-"""Watchlist entries and the genre list. Only members of a watchlist reach its entries."""
+"""Watchlist entries, their ratings and the genre list. Only members of a watchlist
+reach its entries."""
 
 import uuid
 from typing import Annotated, Any
@@ -16,11 +17,15 @@ from app.schemas.errors import ErrorCode, ErrorResponse
 from app.schemas.pagination import Pagination
 from app.schemas.titles import (
     GenreResponse,
+    RatingPage,
+    RatingResponse,
+    RatingSet,
     TitleCreate,
     TitlePage,
     TitleResponse,
     TitleUpdate,
 )
+from app.services.labels import LabelNotFoundError
 from app.services.titles import (
     GenreNotFoundError,
     TitleDuplicateError,
@@ -29,8 +34,12 @@ from app.services.titles import (
     TitleSort,
     create_title,
     get_title_for_member,
+    list_ratings,
     list_titles,
+    remove_rating,
+    set_rating,
     update_title,
+    view_of,
 )
 from app.services.watchlists import get_membership
 
@@ -52,7 +61,8 @@ GENRE_NOT_FOUND: dict[int | str, dict[str, Any]] = {
     422: {
         "model": ErrorResponse,
         "description": "Invalid values (code: validation_error); "
-        "an unknown genre ID (code: genre_not_found)",
+        "an unknown genre ID (code: genre_not_found); "
+        "a label of another watchlist (code: label_not_found)",
     }
 }
 
@@ -93,6 +103,10 @@ def list_watchlist_titles(
     status: Annotated[list[TitleStatus] | None, Query(description="Any of these statuses.")] = None,
     kind: Annotated[list[TitleKind] | None, Query(description="Any of these kinds.")] = None,
     genre_id: uuid.UUID | None = None,
+    label_id: uuid.UUID | None = None,
+    not_rated_by_me: Annotated[
+        bool, Query(description="Only entries the signed-in member has not rated.")
+    ] = False,
     q: Annotated[
         str | None,
         Query(max_length=100, description="Part of the title or original title, any case."),
@@ -105,12 +119,16 @@ def list_watchlist_titles(
         statuses=status or (),
         kinds=kind or (),
         genre_id=genre_id,
+        label_id=label_id,
         query=q.strip() if q else None,
+        not_rated_by=user.id if not_rated_by_me else None,
         sort=sort,
     )
-    titles, total = list_titles(db, watchlist_id, filters, limit=page.limit, offset=page.offset)
+    views, total = list_titles(
+        db, watchlist_id, filters, viewer_id=user.id, limit=page.limit, offset=page.offset
+    )
     return TitlePage(
-        items=[TitleResponse.of(title) for title in titles],
+        items=[TitleResponse.of(view) for view in views],
         total=total,
         limit=page.limit,
         offset=page.offset,
@@ -142,13 +160,14 @@ def create_watchlist_title(
     """Add an entry to a watchlist (any member). Watched entries get today's date unless
     `watched_on` is given."""
     _require_member(db, body.watchlist_id, user)
-    values = body.model_dump(exclude={"watchlist_id", "genre_ids"})
+    values = body.model_dump(exclude={"watchlist_id", "genre_ids", "label_ids"})
     try:
         title = create_title(
             db,
             body.watchlist_id,
             values,
             body.genre_ids,
+            body.label_ids,
             max_titles=settings.max_titles_per_watchlist,
         )
     except TitleDuplicateError:
@@ -157,8 +176,10 @@ def create_watchlist_title(
         raise ApiError(409, ErrorCode.TITLE_LIMIT_REACHED) from None
     except GenreNotFoundError:
         raise ApiError(422, ErrorCode.GENRE_NOT_FOUND) from None
+    except LabelNotFoundError:
+        raise ApiError(422, ErrorCode.LABEL_NOT_FOUND) from None
     db.commit()
-    return TitleResponse.of(title)
+    return TitleResponse.of(view_of(db, title, user.id))
 
 
 @router.get(
@@ -170,7 +191,7 @@ def create_watchlist_title(
 def get_title(
     title_id: uuid.UUID, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> TitleResponse:
-    return TitleResponse.of(_member_title(title_id, user, db))
+    return TitleResponse.of(view_of(db, _member_title(title_id, user, db), user.id))
 
 
 @router.patch(
@@ -188,13 +209,15 @@ def update_watchlist_title(
     """Change an entry (any member). Marking it watched records today's date unless
     `watched_on` is given or already set."""
     title = _member_title(title_id, user, db)
-    changes = body.model_dump(exclude_unset=True, exclude={"genre_ids"})
+    changes = body.model_dump(exclude_unset=True, exclude={"genre_ids", "label_ids"})
     try:
-        update_title(db, title, changes, body.genre_ids)
+        update_title(db, title, changes, body.genre_ids, body.label_ids)
     except GenreNotFoundError:
         raise ApiError(422, ErrorCode.GENRE_NOT_FOUND) from None
+    except LabelNotFoundError:
+        raise ApiError(422, ErrorCode.LABEL_NOT_FOUND) from None
     db.commit()
-    return TitleResponse.of(title)
+    return TitleResponse.of(view_of(db, title, user.id))
 
 
 @router.delete(
@@ -210,3 +233,60 @@ def delete_watchlist_title(
     db.delete(_member_title(title_id, user, db))
     db.commit()
     return Response(status_code=204)
+
+
+@router.put(
+    "/titles/{title_id}/rating",
+    response_model=TitleResponse,
+    operation_id="rate_title",
+    responses=TITLE_NOT_FOUND,
+)
+def rate_title(
+    title_id: uuid.UUID,
+    body: RatingSet,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+) -> TitleResponse:
+    """Set your own rating of an entry, 1 to 10; returns the entry with the new average."""
+    title = _member_title(title_id, user, db)
+    set_rating(db, title, user.id, body.rating)
+    db.commit()
+    return TitleResponse.of(view_of(db, title, user.id))
+
+
+@router.delete(
+    "/titles/{title_id}/rating",
+    status_code=204,
+    operation_id="remove_title_rating",
+    responses=TITLE_NOT_FOUND,
+)
+def remove_title_rating(
+    title_id: uuid.UUID, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
+) -> Response:
+    """Remove your own rating; nothing happens if there is none."""
+    remove_rating(db, _member_title(title_id, user, db), user.id)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.get(
+    "/titles/{title_id}/ratings",
+    response_model=RatingPage,
+    operation_id="list_title_ratings",
+    responses=TITLE_NOT_FOUND,
+)
+def list_title_ratings(
+    title_id: uuid.UUID,
+    user: CurrentUser,
+    page: Pagination,
+    db: Annotated[Session, Depends(get_db)],
+) -> RatingPage:
+    """Every member's rating of the entry, latest first: name, nickname, avatar, rating."""
+    title = _member_title(title_id, user, db)
+    ratings, total = list_ratings(db, title.id, limit=page.limit, offset=page.offset)
+    return RatingPage(
+        items=[RatingResponse.of(rating, rater) for rating, rater in ratings],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
