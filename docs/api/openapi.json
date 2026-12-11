@@ -62,7 +62,7 @@
           "auth"
         ],
         "summary": "Start",
-        "description": "Send the browser to Google's sign-in page.",
+        "description": "Send the browser to Google's sign-in page.\n\nToo many attempts from one address return to the site with\n`?sign_in_error=rate_limited`.",
         "operationId": "start_google_sign_in",
         "responses": {
           "302": {
@@ -619,6 +619,16 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "Too many requests (code: rate_limited); the Retry-After header says how many seconds to wait",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -862,6 +872,16 @@
           },
           "413": {
             "description": "Over 5 MB (code: file_too_large)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (code: rate_limited); the Retry-After header says how many seconds to wait",
             "content": {
               "application/json": {
                 "schema": {
@@ -1841,6 +1861,7 @@
           "validation_error",
           "internal_error",
           "service_unavailable",
+          "rate_limited",
           "http_error",
           "sign_in_unavailable",
           "sign_in_cancelled",

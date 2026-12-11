@@ -2,6 +2,7 @@
 
 from app.models.auth import AuthSession, ClientType
 from app.models.base import Base
+from app.models.rate_limit import RateLimitCounter
 from app.models.user import (
     AllowedEmail,
     Locale,
@@ -22,6 +23,7 @@ __all__ = [
     "ClientType",
     "Locale",
     "Provider",
+    "RateLimitCounter",
     "Role",
     "Section",
     "Theme",

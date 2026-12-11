@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.db import get_session_factory
 from app.core.storage import get_storage
-from app.services import account_deletion, users
+from app.services import account_deletion, rate_limits, users
 
 # Human-readable explanations of the service error codes (this is a tool for admins,
 # not the portal UI, so plain English text is fine here).
@@ -48,7 +48,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     commands.add_parser(
         "purge-deleted",
-        help="delete accounts whose requested deletion is due, with all their data",
+        help="delete accounts whose requested deletion is due, with all their data; "
+        "also clears expired rate-limit counters",
     )
     commands.add_parser("list", help="list users")
     commands.add_parser("list-allowed", help="list the email allow-list")
@@ -75,6 +76,8 @@ def _run(args: argparse.Namespace, session: Session) -> None:
             for email in emails:
                 print(f"Deleted {email}.")
             print(f"{len(emails)} account(s) deleted.")
+            # The same daily job clears expired rate-limit counters.
+            rate_limits.purge_expired(session)
         case "list":
             rows = users.list_users(session)
             for user in rows:

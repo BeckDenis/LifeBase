@@ -38,7 +38,7 @@ cd ~/lifebase && docker compose --env-file .env --env-file release.env exec back
 
 ## 2. Scheduled jobs
 
-`deploy/server/lifebase-purge.service` and `lifebase-purge.timer` go to `/etc/systemd/system/`. Every day at 21:00 UTC they run `manage_users.py purge-deleted` inside the backend container, which deletes the accounts whose deletion grace period has ended. A run missed while the server was off happens at the next boot.
+`deploy/server/lifebase-purge.service` and `lifebase-purge.timer` go to `/etc/systemd/system/`. Every day at 21:00 UTC they run `manage_users.py purge-deleted` inside the backend container, which deletes the accounts whose deletion grace period has ended and the expired rate-limit counters. A run missed while the server was off happens at the next boot.
 ```bash
 sudo systemctl daemon-reload
 sudo systemctl enable --now lifebase-purge.timer

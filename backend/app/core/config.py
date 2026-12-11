@@ -4,16 +4,23 @@ All values come from environment variables (or the .env file in the repository r
 The code holds no secrets or addresses: only safe defaults for local development.
 """
 
+from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BeforeValidator, Field, SecretStr, field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
+
+from app.core.limits import Limit, parse_limit
 
 # Repository root: backend/app/core/config.py -> three levels up.
 REPO_ROOT = Path(__file__).resolve().parents[3]
+
+# A rate limit setting: "<count>/<number><s|m|h|d>", for example "20/1h".
+# NoDecode: the value is plain text, not JSON (the default for structured types).
+RateLimit = Annotated[Limit, NoDecode, BeforeValidator(parse_limit)]
 
 
 class Settings(BaseSettings):
@@ -49,6 +56,13 @@ class Settings(BaseSettings):
     # Per-user limits: generous for real use, they stop runaway clients and abuse.
     # Watchlists one person may own.
     max_watchlists_per_owner: int = Field(default=50, ge=1)
+    # Rate limits ("<count>/<number><s|m|h|d>"); a request over one answers 429.
+    # Google sign-in per client address; one attempt makes two requests (start, callback).
+    rate_limit_sign_in: RateLimit = Limit(30, timedelta(minutes=15))
+    # Avatar uploads per user.
+    rate_limit_uploads: RateLimit = Limit(20, timedelta(hours=1))
+    # Nickname availability checks per user (the site checks while the user types).
+    rate_limit_username_checks: RateLimit = Limit(60, timedelta(minutes=1))
 
     @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
     @classmethod

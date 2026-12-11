@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import cookie_name
@@ -115,7 +116,7 @@ def test_csrf_check_sees_prefixed_cookies(
     assert response.json() == {"error": {"code": "csrf_failed"}}
 
 
-def test_google_flow_cookie_is_host_only(client: TestClient) -> None:
+def test_google_flow_cookie_is_host_only(client: TestClient, db_session: Session) -> None:
     response = client.get("/api/v1/auth/google/start", follow_redirects=False)
 
     assert response.status_code == 302

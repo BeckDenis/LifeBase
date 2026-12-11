@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
+from app.core.rate_limiting import RATE_LIMIT_RESPONSE, limit_per_user
 from app.core.security import CurrentUser, clear_session_cookies
 from app.core.storage import FileStorage, get_storage
 from app.schemas.errors import ErrorCode, ErrorResponse
@@ -36,6 +37,11 @@ from app.services.usernames import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_limit_uploads = limit_per_user("uploads", lambda settings: settings.rate_limit_uploads)
+_limit_username_checks = limit_per_user(
+    "username_checks", lambda settings: settings.rate_limit_username_checks
+)
 
 
 @router.get("/me", response_model=UserResponse, operation_id="get_current_user")
@@ -97,6 +103,8 @@ def update_me(
     "/username-availability",
     response_model=UsernameAvailability,
     operation_id="check_username_availability",
+    dependencies=[Depends(_limit_username_checks)],
+    responses=RATE_LIMIT_RESPONSE,
 )
 def check_username(
     username: Annotated[Username, Query()],
@@ -152,9 +160,11 @@ def cancel_my_deletion(user: CurrentUser, db: Annotated[Session, Depends(get_db)
     "/me/avatar",
     response_model=UserResponse,
     operation_id="upload_avatar",
+    dependencies=[Depends(_limit_uploads)],
     responses={
         400: {"model": ErrorResponse, "description": "Not a picture (code: unsupported_image)"},
         413: {"model": ErrorResponse, "description": "Over 5 MB (code: file_too_large)"},
+        **RATE_LIMIT_RESPONSE,
     },
 )
 async def upload_my_avatar(
