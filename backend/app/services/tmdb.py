@@ -1,4 +1,4 @@
-"""Title search through the TMDB API (https://developer.themoviedb.org).
+"""Title search and title details through the TMDB API (https://developer.themoviedb.org).
 
 Only the backend talks to TMDB: the token never reaches clients. A search sends TMDB
 the query text and the language, nothing about the user. The TMDB API terms forbid
@@ -29,6 +29,17 @@ _LANGUAGES = {Locale.EN: "en-US", Locale.RU: "ru-RU"}
 
 class TmdbUnavailableError(Exception):
     """No TMDB token is configured, or TMDB did not answer properly."""
+
+
+@dataclass(frozen=True)
+class TmdbDetails:
+    """What an entry keeps from TMDB. Names are None when TMDB has none in that language."""
+
+    title_en: str | None
+    title_ru: str | None
+    original_title: str | None
+    year: int | None
+    poster_path: str | None
 
 
 @dataclass(frozen=True)
@@ -75,34 +86,94 @@ def _poster(value: Any) -> str | None:
     return None
 
 
-def search_tmdb(
-    http: httpx2.Client, token: SecretStr | None, query: str, locale: Locale
-) -> list[dict[str, Any]]:
-    """Movies and TV shows matching the query (TMDB's first page, best matches first)."""
+def _get(
+    http: httpx2.Client, token: SecretStr | None, path: str, params: dict[str, Any]
+) -> dict[str, Any] | None:
+    """A TMDB API answer as a JSON object; None when TMDB says there is no such thing.
+    The token goes in a header, never in the address."""
     if token is None:
         raise TmdbUnavailableError
     try:
         response = http.get(
-            f"{API_URL}/search/multi",
-            params={
-                "query": query,
-                "language": _LANGUAGES[locale],
-                "include_adult": "false",
-                "page": 1,
-            },
+            f"{API_URL}{path}",
+            params=params,
             headers={
                 "Authorization": f"Bearer {token.get_secret_value()}",
                 "Accept": "application/json",
             },
             timeout=_TIMEOUT,
         )
+        if response.status_code == 404:
+            return None
         response.raise_for_status()
-        results = response.json()["results"]
-    except (httpx2.HTTPError, ValueError, KeyError, TypeError):
+        body = response.json()
+    except (httpx2.HTTPError, ValueError):
         raise TmdbUnavailableError from None
+    if not isinstance(body, dict):
+        raise TmdbUnavailableError
+    return body
+
+
+def search_tmdb(
+    http: httpx2.Client, token: SecretStr | None, query: str, locale: Locale
+) -> list[dict[str, Any]]:
+    """Movies and TV shows matching the query (TMDB's first page, best matches first)."""
+    body = _get(
+        http,
+        token,
+        "/search/multi",
+        {"query": query, "language": _LANGUAGES[locale], "include_adult": "false", "page": 1},
+    )
+    results = None if body is None else body.get("results")
     if not isinstance(results, list):
         raise TmdbUnavailableError
     return [item for item in results if isinstance(item, dict)]
+
+
+def _translated_name(body: dict[str, Any], language: str, field: str) -> str | None:
+    translations = body.get("translations")
+    items = translations.get("translations") if isinstance(translations, dict) else None
+    if not isinstance(items, list):
+        return None
+    home: list[str] = []
+    elsewhere: list[str] = []
+    for item in items:
+        if not isinstance(item, dict) or item.get("iso_639_1") != language:
+            continue
+        data = item.get("data")
+        name = _text(data.get(field)) if isinstance(data, dict) else None
+        if name is not None:
+            # The language's home country first (Russia for Russian).
+            (home if item.get("iso_3166_1") == language.upper() else elsewhere).append(name)
+    names = home + elsewhere
+    return names[0] if names else None
+
+
+def fetch_details(
+    http: httpx2.Client, token: SecretStr | None, tmdb_type: TmdbMediaType, tmdb_id: int
+) -> TmdbDetails | None:
+    """A movie's or TV show's names in English and Russian, original name, year and
+    poster, in one request. None when TMDB no longer has it."""
+    body = _get(
+        http,
+        token,
+        f"/{tmdb_type.value}/{tmdb_id}",
+        {"language": "en-US", "append_to_response": "translations"},
+    )
+    if body is None:
+        return None
+    is_movie = tmdb_type == TmdbMediaType.MOVIE
+    field = "title" if is_movie else "name"
+    original = _text(body.get("original_title" if is_movie else "original_name"))
+    # With language=en-US TMDB gives the English name, or the original one if it has none.
+    title_en = _text(body.get(field))
+    return TmdbDetails(
+        title_en=None if title_en is None else title_en[:TITLE_MAX_LENGTH],
+        title_ru=(_translated_name(body, "ru", field) or "")[:TITLE_MAX_LENGTH] or None,
+        original_title=None if original is None else original[:TITLE_MAX_LENGTH],
+        year=_year(body.get("release_date" if is_movie else "first_air_date")),
+        poster_path=_poster(body.get("poster_path")),
+    )
 
 
 def to_results(

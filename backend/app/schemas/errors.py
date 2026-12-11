@@ -100,6 +100,8 @@ class ErrorCode(StrEnum):
     LABEL_LIMIT_REACHED = "label_limit_reached"
     # Title search is not configured on this server, or TMDB did not answer.
     MEDIA_SEARCH_UNAVAILABLE = "media_search_unavailable"
+    # A TMDB entry takes its original name, year and poster from TMDB.
+    TMDB_FIELD_NOT_EDITABLE = "tmdb_field_not_editable"
 
 
 class ErrorDetail(BaseModel):

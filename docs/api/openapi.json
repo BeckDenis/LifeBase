@@ -2603,7 +2603,7 @@
           "titles"
         ],
         "summary": "Create Watchlist Title",
-        "description": "Add an entry to a watchlist (any member). Watched entries get today's date unless\n`watched_on` is given.",
+        "description": "Add an entry to a watchlist (any member). Watched entries get today's date unless\n`watched_on` is given. For a TMDB title the server fetches its names in English and\nRussian, original name, year and poster from TMDB; if TMDB cannot be reached, the\nvalues sent are kept until the next TMDB refresh.",
         "operationId": "create_title",
         "security": [
           {
@@ -2635,7 +2635,7 @@
             }
           },
           "422": {
-            "description": "Invalid values (code: validation_error); an unknown genre ID (code: genre_not_found); a label of another watchlist (code: label_not_found)",
+            "description": "Invalid values (code: validation_error); an unknown genre ID (code: genre_not_found); a label of another watchlist (code: label_not_found); the original name, year or poster of a TMDB entry (code: tmdb_field_not_editable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -2836,7 +2836,7 @@
             }
           },
           "422": {
-            "description": "Invalid values (code: validation_error); an unknown genre ID (code: genre_not_found); a label of another watchlist (code: label_not_found)",
+            "description": "Invalid values (code: validation_error); an unknown genre ID (code: genre_not_found); a label of another watchlist (code: label_not_found); the original name, year or poster of a TMDB entry (code: tmdb_field_not_editable)",
             "content": {
               "application/json": {
                 "schema": {
@@ -4007,7 +4007,8 @@
           "label_not_found",
           "label_already_exists",
           "label_limit_reached",
-          "media_search_unavailable"
+          "media_search_unavailable",
+          "tmdb_field_not_editable"
         ],
         "title": "ErrorCode",
         "description": "All error codes the API can return. Clients keep a translation for each."
@@ -5154,7 +5155,13 @@
           },
           "title": {
             "type": "string",
-            "title": "Title"
+            "title": "Title",
+            "description": "In the signed-in member's language for TMDB entries; a name edited by hand is the same for everyone."
+          },
+          "title_edited": {
+            "type": "boolean",
+            "title": "Title Edited",
+            "description": "Someone renamed the entry by hand."
           },
           "original_title": {
             "anyOf": [
@@ -5321,6 +5328,7 @@
           "id",
           "watchlist_id",
           "title",
+          "title_edited",
           "original_title",
           "kind",
           "year",
@@ -5527,7 +5535,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "TitleUpdate",
-        "description": "Only the fields given change; send null to clear an optional field. The TMDB link\nand the watchlist do not change."
+        "description": "Only the fields given change; send null to clear an optional field. The TMDB link\nand the watchlist do not change. A TMDB entry takes its original name, year and\nposter from TMDB (changing them answers tmdb_field_not_editable); renaming it shows\nthe new name to everyone instead of TMDB's names."
       },
       "TmdbMediaType": {
         "type": "string",

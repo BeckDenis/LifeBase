@@ -4,6 +4,7 @@ reach its entries."""
 import uuid
 from typing import Annotated, Any
 
+import httpx2
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,8 +12,10 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
+from app.core.http import get_http_client
 from app.core.security import CurrentUser
 from app.models import Genre, Title, TitleKind, TitleStatus
+from app.models.common import utc_now
 from app.schemas.errors import ErrorCode, ErrorResponse
 from app.schemas.pagination import Pagination
 from app.schemas.titles import (
@@ -32,6 +35,7 @@ from app.services.titles import (
     TitleFilters,
     TitleLimitError,
     TitleSort,
+    TmdbFieldError,
     create_title,
     get_title_for_member,
     list_ratings,
@@ -41,6 +45,8 @@ from app.services.titles import (
     update_title,
     view_of,
 )
+from app.services.tmdb import TmdbUnavailableError, fetch_details
+from app.services.tmdb_refresh import apply_details
 from app.services.watchlists import get_membership
 
 router = APIRouter(tags=["titles"])
@@ -62,7 +68,8 @@ GENRE_NOT_FOUND: dict[int | str, dict[str, Any]] = {
         "model": ErrorResponse,
         "description": "Invalid values (code: validation_error); "
         "an unknown genre ID (code: genre_not_found); "
-        "a label of another watchlist (code: label_not_found)",
+        "a label of another watchlist (code: label_not_found); "
+        "the original name, year or poster of a TMDB entry (code: tmdb_field_not_editable)",
     }
 }
 
@@ -125,7 +132,7 @@ def list_watchlist_titles(
         sort=sort,
     )
     views, total = list_titles(
-        db, watchlist_id, filters, viewer_id=user.id, limit=page.limit, offset=page.offset
+        db, watchlist_id, filters, viewer=user, limit=page.limit, offset=page.offset
     )
     return TitlePage(
         items=[TitleResponse.of(view) for view in views],
@@ -156,9 +163,12 @@ def create_watchlist_title(
     user: CurrentUser,
     db: Annotated[Session, Depends(get_db)],
     settings: Annotated[Settings, Depends(get_settings)],
+    http: Annotated[httpx2.Client, Depends(get_http_client)],
 ) -> TitleResponse:
     """Add an entry to a watchlist (any member). Watched entries get today's date unless
-    `watched_on` is given."""
+    `watched_on` is given. For a TMDB title the server fetches its names in English and
+    Russian, original name, year and poster from TMDB; if TMDB cannot be reached, the
+    values sent are kept until the next TMDB refresh."""
     _require_member(db, body.watchlist_id, user)
     values = body.model_dump(exclude={"watchlist_id", "genre_ids", "label_ids"})
     try:
@@ -178,8 +188,15 @@ def create_watchlist_title(
         raise ApiError(422, ErrorCode.GENRE_NOT_FOUND) from None
     except LabelNotFoundError:
         raise ApiError(422, ErrorCode.LABEL_NOT_FOUND) from None
+    if title.tmdb_type is not None and title.tmdb_id is not None:
+        try:
+            details = fetch_details(http, settings.tmdb_api_token, title.tmdb_type, title.tmdb_id)
+        except TmdbUnavailableError:
+            details = None
+        if details is not None:
+            apply_details(title, details, utc_now())
     db.commit()
-    return TitleResponse.of(view_of(db, title, user.id))
+    return TitleResponse.of(view_of(db, title, user))
 
 
 @router.get(
@@ -191,7 +208,7 @@ def create_watchlist_title(
 def get_title(
     title_id: uuid.UUID, user: CurrentUser, db: Annotated[Session, Depends(get_db)]
 ) -> TitleResponse:
-    return TitleResponse.of(view_of(db, _member_title(title_id, user, db), user.id))
+    return TitleResponse.of(view_of(db, _member_title(title_id, user, db), user))
 
 
 @router.patch(
@@ -212,12 +229,14 @@ def update_watchlist_title(
     changes = body.model_dump(exclude_unset=True, exclude={"genre_ids", "label_ids"})
     try:
         update_title(db, title, changes, body.genre_ids, body.label_ids)
+    except TmdbFieldError:
+        raise ApiError(422, ErrorCode.TMDB_FIELD_NOT_EDITABLE) from None
     except GenreNotFoundError:
         raise ApiError(422, ErrorCode.GENRE_NOT_FOUND) from None
     except LabelNotFoundError:
         raise ApiError(422, ErrorCode.LABEL_NOT_FOUND) from None
     db.commit()
-    return TitleResponse.of(view_of(db, title, user.id))
+    return TitleResponse.of(view_of(db, title, user))
 
 
 @router.delete(
@@ -251,7 +270,7 @@ def rate_title(
     title = _member_title(title_id, user, db)
     set_rating(db, title, user.id, body.rating)
     db.commit()
-    return TitleResponse.of(view_of(db, title, user.id))
+    return TitleResponse.of(view_of(db, title, user))
 
 
 @router.delete(

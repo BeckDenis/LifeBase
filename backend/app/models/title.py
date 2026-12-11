@@ -3,14 +3,23 @@ per-user ratings. Everything except genres belongs to one watchlist and is reach
 through its membership."""
 
 import uuid
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    false,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
-from app.models.common import Timestamps, UUIDPrimaryKey, str_enum
+from app.models.common import Timestamps, UTCDateTime, UUIDPrimaryKey, str_enum
 
 TITLE_MAX_LENGTH = 300
 # A TMDB image path such as "/abc123.jpg"; clients build the image address and size.
@@ -81,6 +90,8 @@ class Title(UUIDPrimaryKey, Timestamps, Base):
         UniqueConstraint("watchlist_id", "tmdb_type", "tmdb_id"),
         # The entry list is filtered by status within a watchlist.
         Index("ix_titles_watchlist_id_status", "watchlist_id", "status"),
+        # The TMDB refresh job looks for linked entries not refreshed for a while.
+        Index("ix_titles_tmdb_synced_at", "tmdb_synced_at"),
         CheckConstraint("year BETWEEN 1870 AND 2200", name="year_range"),
         CheckConstraint("season >= 1", name="season_positive"),
         CheckConstraint("episode >= 1", name="episode_positive"),
@@ -88,8 +99,15 @@ class Title(UUIDPrimaryKey, Timestamps, Base):
     )
 
     watchlist_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("watchlists.id", ondelete="CASCADE"))
-    # The name as shown in the watchlist (the language it was added in).
+    # The entry's own name: typed by hand, edited by hand, or TMDB's name in the language
+    # it was added in. Members see title_en / title_ru instead when they are set.
     title: Mapped[str] = mapped_column(String(TITLE_MAX_LENGTH))
+    # TMDB's names in English and Russian (NULL when TMDB has none in that language, for
+    # entries without a TMDB link, and once the name was edited by hand).
+    title_en: Mapped[str | None] = mapped_column(String(TITLE_MAX_LENGTH))
+    title_ru: Mapped[str | None] = mapped_column(String(TITLE_MAX_LENGTH))
+    # Someone renamed the entry: everyone sees `title`, and TMDB refreshes keep it.
+    title_edited: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     # The name in the original language, from TMDB.
     original_title: Mapped[str | None] = mapped_column(String(TITLE_MAX_LENGTH))
     kind: Mapped[TitleKind] = mapped_column(str_enum(TitleKind, "title_kind"))
@@ -101,6 +119,9 @@ class Title(UUIDPrimaryKey, Timestamps, Base):
         str_enum(TmdbMediaType, "tmdb_media_type")
     )
     tmdb_id: Mapped[int | None]
+    # When the TMDB data (names, original name, year, poster) was last fetched. The TMDB
+    # API terms forbid keeping it longer than 6 months, so a job refreshes it before then.
+    tmdb_synced_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # TMDB image path such as "/abc.jpg"; the client picks the size and loads it from TMDB.
     poster_path: Mapped[str | None] = mapped_column(String(200))
     note: Mapped[str | None] = mapped_column(String(NOTE_MAX_LENGTH))
