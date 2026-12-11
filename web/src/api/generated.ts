@@ -334,6 +334,15 @@ export interface MemberPage {
   items: MemberResponse[]
 }
 
+/**
+ * One member's rating of an entry; the name and avatar come from the watchlist's
+ * members (`GET /watchlists/{id}/members`).
+ */
+export interface MemberRating {
+  user_id: string
+  rating: number
+}
+
 export interface OwnerTransfer {
   /** The member who becomes the owner. */
   user_id: string
@@ -436,6 +445,17 @@ export interface SessionResponse {
   refresh_token?: string | null
 }
 
+/**
+ * How many entries the watchlist has, in total and by status.
+ */
+export interface TitleCounts {
+  total: number
+  want: number
+  now: number
+  pause: number
+  done: number
+}
+
 export type TitleStatus = (typeof TitleStatus)[keyof typeof TitleStatus]
 
 export const TitleStatus = {
@@ -501,6 +521,8 @@ export interface TitleResponse {
   average_rating: number | null
   /** How many members rated the entry. */
   rating_count: number
+  /** Every member's rating, earliest first, for showing each person's on a card. */
+  ratings: MemberRating[]
   created_at: string
   updated_at: string
 }
@@ -599,6 +621,7 @@ export interface WatchlistResponse {
   my_role: WatchlistRole
   /** How many people are in the watchlist, owner included. */
   member_count: number
+  title_counts: TitleCounts
   created_at: string
   updated_at: string
 }

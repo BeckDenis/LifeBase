@@ -12,7 +12,15 @@ from dataclasses import dataclass
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import Title, TitleRating, User, Watchlist, WatchlistMember, WatchlistRole
+from app.models import (
+    Title,
+    TitleRating,
+    TitleStatus,
+    User,
+    Watchlist,
+    WatchlistMember,
+    WatchlistRole,
+)
 
 
 class WatchlistLimitError(Exception):
@@ -30,6 +38,8 @@ class WatchlistView:
     watchlist: Watchlist
     my_role: WatchlistRole
     member_count: int
+    # How many entries have each status; a status with no entries is missing.
+    status_counts: dict[TitleStatus, int]
 
 
 def get_membership(
@@ -49,9 +59,28 @@ def member_count(session: Session, watchlist_id: uuid.UUID) -> int:
     )
 
 
+def status_counts(
+    session: Session, watchlist_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, dict[TitleStatus, int]]:
+    """How many entries of each status the watchlists have, in one query."""
+    counts: dict[uuid.UUID, dict[TitleStatus, int]] = {id_: {} for id_ in watchlist_ids}
+    if watchlist_ids:
+        for watchlist_id, status, count in session.execute(
+            select(Title.watchlist_id, Title.status, func.count())
+            .where(Title.watchlist_id.in_(watchlist_ids))
+            .group_by(Title.watchlist_id, Title.status)
+        ):
+            counts[watchlist_id][TitleStatus(status)] = count
+    return counts
+
+
 def view_of(session: Session, membership: WatchlistMember) -> WatchlistView:
+    watchlist_id = membership.watchlist_id
     return WatchlistView(
-        membership.watchlist, membership.role, member_count(session, membership.watchlist_id)
+        membership.watchlist,
+        membership.role,
+        member_count(session, watchlist_id),
+        status_counts(session, [watchlist_id])[watchlist_id],
     )
 
 
@@ -72,7 +101,7 @@ def create_watchlist(session: Session, owner: User, name: str, *, max_owned: int
     watchlist.members.append(WatchlistMember(user_id=owner.id, role=WatchlistRole.OWNER))
     session.add(watchlist)
     session.flush()
-    return WatchlistView(watchlist, WatchlistRole.OWNER, 1)
+    return WatchlistView(watchlist, WatchlistRole.OWNER, 1, {})
 
 
 def list_watchlists(
@@ -102,7 +131,12 @@ def list_watchlists(
         )
         or 0
     )
-    return [WatchlistView(watchlist, role, count) for watchlist, role, count in rows], total
+    counts = status_counts(session, [watchlist.id for watchlist, _, _ in rows])
+    views = [
+        WatchlistView(watchlist, role, count, counts[watchlist.id])
+        for watchlist, role, count in rows
+    ]
+    return views, total
 
 
 def leave_watchlist(session: Session, watchlist: Watchlist, user_id: uuid.UUID) -> None:

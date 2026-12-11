@@ -4572,6 +4572,26 @@
         ],
         "title": "MemberPage"
       },
+      "MemberRating": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "rating": {
+            "type": "integer",
+            "title": "Rating"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "rating"
+        ],
+        "title": "MemberRating",
+        "description": "One member's rating of an entry; the name and avatar come from the watchlist's\nmembers (`GET /watchlists/{id}/members`)."
+      },
       "MemberResponse": {
         "properties": {
           "user_id": {
@@ -4937,6 +4957,40 @@
           "dark"
         ],
         "title": "Theme"
+      },
+      "TitleCounts": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "want": {
+            "type": "integer",
+            "title": "Want"
+          },
+          "now": {
+            "type": "integer",
+            "title": "Now"
+          },
+          "pause": {
+            "type": "integer",
+            "title": "Pause"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "want",
+          "now",
+          "pause",
+          "done"
+        ],
+        "title": "TitleCounts",
+        "description": "How many entries the watchlist has, in total and by status."
       },
       "TitleCreate": {
         "properties": {
@@ -5312,6 +5366,14 @@
             "title": "Rating Count",
             "description": "How many members rated the entry."
           },
+          "ratings": {
+            "items": {
+              "$ref": "#/components/schemas/MemberRating"
+            },
+            "type": "array",
+            "title": "Ratings",
+            "description": "Every member's rating, earliest first, for showing each person's on a card."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -5345,6 +5407,7 @@
           "my_rating",
           "average_rating",
           "rating_count",
+          "ratings",
           "created_at",
           "updated_at"
         ],
@@ -5759,6 +5822,9 @@
             "title": "Member Count",
             "description": "How many people are in the watchlist, owner included."
           },
+          "title_counts": {
+            "$ref": "#/components/schemas/TitleCounts"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -5776,6 +5842,7 @@
           "name",
           "my_role",
           "member_count",
+          "title_counts",
           "created_at",
           "updated_at"
         ],

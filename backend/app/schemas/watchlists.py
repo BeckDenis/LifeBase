@@ -6,7 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.models import User, WatchlistMember, WatchlistRole
+from app.models import TitleStatus, User, WatchlistMember, WatchlistRole
 from app.models.watchlist import WATCHLIST_NAME_MAX_LENGTH
 from app.schemas.pagination import PageInfo
 from app.services.avatars import avatar_url
@@ -19,6 +19,26 @@ WatchlistName = Annotated[
 ]
 
 
+class TitleCounts(BaseModel):
+    """How many entries the watchlist has, in total and by status."""
+
+    total: int
+    want: int
+    now: int
+    pause: int
+    done: int
+
+    @classmethod
+    def of(cls, by_status: dict[TitleStatus, int]) -> "TitleCounts":
+        return cls(
+            total=sum(by_status.values()),
+            want=by_status.get(TitleStatus.WANT, 0),
+            now=by_status.get(TitleStatus.NOW, 0),
+            pause=by_status.get(TitleStatus.PAUSE, 0),
+            done=by_status.get(TitleStatus.DONE, 0),
+        )
+
+
 class WatchlistResponse(BaseModel):
     """A watchlist as the signed-in member sees it."""
 
@@ -26,6 +46,7 @@ class WatchlistResponse(BaseModel):
     name: str
     my_role: WatchlistRole = Field(description="The signed-in user's role in this watchlist.")
     member_count: int = Field(description="How many people are in the watchlist, owner included.")
+    title_counts: TitleCounts
     created_at: datetime
     updated_at: datetime
 
@@ -37,6 +58,7 @@ class WatchlistResponse(BaseModel):
             name=watchlist.name,
             my_role=view.my_role,
             member_count=view.member_count,
+            title_counts=TitleCounts.of(view.status_counts),
             created_at=watchlist.created_at,
             updated_at=watchlist.updated_at,
         )
