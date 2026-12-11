@@ -159,6 +159,9 @@
     "watchlist_owner_only": "Only the owner of the list can do this.",
     "watchlist_limit_reached": "You have reached the maximum number of lists. Delete one you no longer need.",
     "watchlist_member_not_found": "This person is not in the list.",
-    "rate_limited": "Too many attempts. Wait a little and try again."
+    "rate_limited": "Too many attempts. Wait a little and try again.",
+    "watchlist_member_limit_reached": "This list already has the maximum number of people.",
+    "invite_limit_reached": "This list has too many open invites. Revoke one you no longer need.",
+    "invite_not_found": "This invite link does not work: it was already used, revoked or has expired. Ask for a new one."
   }
 }

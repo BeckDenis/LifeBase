@@ -78,6 +78,12 @@ class ErrorCode(StrEnum):
     WATCHLIST_LIMIT_REACHED = "watchlist_limit_reached"
     # The person is not a member of this watchlist.
     WATCHLIST_MEMBER_NOT_FOUND = "watchlist_member_not_found"
+    # The watchlist has as many members as allowed; nobody else can join.
+    WATCHLIST_MEMBER_LIMIT_REACHED = "watchlist_member_limit_reached"
+    # The watchlist has as many open invites as allowed; revoke one first.
+    INVITE_LIMIT_REACHED = "invite_limit_reached"
+    # No open invite with this link: unknown, already used, revoked or expired.
+    INVITE_NOT_FOUND = "invite_not_found"
 
 
 class ErrorDetail(BaseModel):

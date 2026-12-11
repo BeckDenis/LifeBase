@@ -1,6 +1,7 @@
 """Watchlists and their people. Only members can reach a watchlist."""
 
 import uuid
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Response
@@ -9,9 +10,11 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.errors import ApiError
+from app.core.rate_limiting import RATE_LIMIT_RESPONSE, limit_per_user
 from app.core.security import CurrentUser
 from app.models import WatchlistMember, WatchlistRole
 from app.schemas.errors import ErrorCode, ErrorResponse
+from app.schemas.invites import CreatedInviteResponse, InvitePage, InviteResponse
 from app.schemas.pagination import Pagination
 from app.schemas.watchlists import (
     MemberPage,
@@ -21,6 +24,14 @@ from app.schemas.watchlists import (
     WatchlistPage,
     WatchlistResponse,
     WatchlistUpdate,
+)
+from app.services.invites import (
+    InviteLimitError,
+    InviteNotFoundError,
+    MemberLimitError,
+    create_invite,
+    list_open_invites,
+    revoke_invite,
 )
 from app.services.watchlists import (
     MemberNotFoundError,
@@ -35,6 +46,10 @@ from app.services.watchlists import (
 )
 
 router = APIRouter(prefix="/watchlists", tags=["watchlists"])
+
+# The website page that opens an invite link (web/src: route /invite/:token).
+INVITE_PAGE_PATH = "/invite/"
+_limit_invites = limit_per_user("invites", lambda settings: settings.rate_limit_invites)
 
 NOT_FOUND_RESPONSE: dict[int | str, dict[str, Any]] = {
     404: {
@@ -228,3 +243,103 @@ def transfer_watchlist_ownership(
         raise ApiError(409, ErrorCode.WATCHLIST_LIMIT_REACHED) from None
     db.commit()
     return WatchlistResponse.of(view_of(db, membership))
+
+
+@router.get(
+    "/{watchlist_id}/invites",
+    response_model=InvitePage,
+    operation_id="list_watchlist_invites",
+    responses={**NOT_FOUND_RESPONSE, **OWNER_ONLY_RESPONSE},
+)
+def list_watchlist_invites(
+    membership: Membership, page: Pagination, db: Annotated[Session, Depends(get_db)]
+) -> InvitePage:
+    """Open invites of the watchlist, newest first (owner only). Links are not shown again."""
+    _require_owner(membership)
+    invites, total = list_open_invites(
+        db, membership.watchlist_id, limit=page.limit, offset=page.offset
+    )
+    return InvitePage(
+        items=[InviteResponse.of(invite) for invite in invites],
+        total=total,
+        limit=page.limit,
+        offset=page.offset,
+    )
+
+
+@router.post(
+    "/{watchlist_id}/invites",
+    response_model=CreatedInviteResponse,
+    status_code=201,
+    operation_id="create_watchlist_invite",
+    dependencies=[Depends(_limit_invites)],
+    responses={
+        **NOT_FOUND_RESPONSE,
+        **OWNER_ONLY_RESPONSE,
+        409: {
+            "model": ErrorResponse,
+            "description": "Too many open invites (code: invite_limit_reached); "
+            "the watchlist is full (code: watchlist_member_limit_reached)",
+        },
+        **RATE_LIMIT_RESPONSE,
+    },
+)
+def create_watchlist_invite(
+    membership: Membership,
+    user: CurrentUser,
+    db: Annotated[Session, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> CreatedInviteResponse:
+    """Create a one-time invite link (owner only); it works for INVITE_LIFETIME_DAYS days.
+
+    The link is in this response only: the server keeps just a hash of it.
+    """
+    _require_owner(membership)
+    try:
+        created = create_invite(
+            db,
+            membership.watchlist,
+            user,
+            lifetime=timedelta(days=settings.invite_lifetime_days),
+            max_open=settings.max_open_invites_per_watchlist,
+            max_members=settings.max_watchlist_members,
+        )
+    except InviteLimitError:
+        raise ApiError(409, ErrorCode.INVITE_LIMIT_REACHED) from None
+    except MemberLimitError:
+        raise ApiError(409, ErrorCode.WATCHLIST_MEMBER_LIMIT_REACHED) from None
+    db.commit()
+    invite = created.invite
+    return CreatedInviteResponse(
+        id=invite.id,
+        created_at=invite.created_at,
+        expires_at=invite.expires_at,
+        token=created.token,
+        url=f"{settings.public_url}{INVITE_PAGE_PATH}{created.token}",
+    )
+
+
+@router.delete(
+    "/{watchlist_id}/invites/{invite_id}",
+    status_code=204,
+    operation_id="revoke_watchlist_invite",
+    responses={
+        404: {
+            "model": ErrorResponse,
+            "description": "No such watchlist, or not a member (code: watchlist_not_found); "
+            "no open invite with this ID (code: invite_not_found)",
+        },
+        **OWNER_ONLY_RESPONSE,
+    },
+)
+def revoke_watchlist_invite(
+    invite_id: uuid.UUID, membership: Membership, db: Annotated[Session, Depends(get_db)]
+) -> Response:
+    """Revoke an open invite (owner only): its link stops working."""
+    _require_owner(membership)
+    try:
+        revoke_invite(db, membership.watchlist_id, invite_id)
+    except InviteNotFoundError:
+        raise ApiError(404, ErrorCode.INVITE_NOT_FOUND) from None
+    db.commit()
+    return Response(status_code=204)

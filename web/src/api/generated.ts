@@ -27,6 +27,19 @@ export interface BodyUploadAvatar {
 }
 
 /**
+ * A new invite with its link, shown only this once.
+ */
+export interface CreatedInviteResponse {
+  id: string
+  created_at: string
+  expires_at: string
+  /** The secret part of the link; only its hash is stored. */
+  token: string
+  /** The link to send: the website's invite page with the token. */
+  url: string
+}
+
+/**
  * Codes of the default avatar pictures. Clients ship a picture for each code.
  *
  * The pictures may be redrawn without changing codes. New codes may be added (an
@@ -96,6 +109,9 @@ export const ErrorCode = {
   watchlist_owner_only: 'watchlist_owner_only',
   watchlist_limit_reached: 'watchlist_limit_reached',
   watchlist_member_not_found: 'watchlist_member_not_found',
+  watchlist_member_limit_reached: 'watchlist_member_limit_reached',
+  invite_limit_reached: 'invite_limit_reached',
+  invite_not_found: 'invite_not_found',
 } as const
 
 /**
@@ -118,6 +134,47 @@ export interface ErrorResponse {
 export interface HealthResponse {
   status: string
   app: string
+}
+
+/**
+ * An open invite, as the watchlist's owner sees it. The link is not shown again.
+ */
+export interface InviteResponse {
+  id: string
+  created_at: string
+  expires_at: string
+}
+
+export interface InvitePage {
+  /** How many items there are in all pages together. */
+  total: number
+  limit: number
+  offset: number
+  items: InviteResponse[]
+}
+
+/**
+ * The person who created the invite. Never the email.
+ */
+export interface Inviter {
+  display_name: string
+  username: string
+  default_avatar: DefaultAvatar | null
+  avatar_url: string | null
+}
+
+/**
+ * What a signed-in person sees before accepting an invite.
+ */
+export interface InvitePreview {
+  watchlist_id: string
+  watchlist_name: string
+  member_count: number
+  /** Null if that account no longer exists. */
+  inviter: Inviter | null
+  expires_at: string
+  /** The signed-in user is already in the watchlist. */
+  already_member: boolean
 }
 
 export type Locale = (typeof Locale)[keyof typeof Locale]
@@ -331,6 +388,20 @@ export type ListWatchlistsParams = {
 }
 
 export type ListWatchlistMembersParams = {
+  /**
+   * How many items to return.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number
+  /**
+   * How many items to skip.
+   * @minimum 0
+   */
+  offset?: number
+}
+
+export type ListWatchlistInvitesParams = {
   /**
    * How many items to return.
    * @minimum 1
@@ -3153,4 +3224,681 @@ export const useTransferWatchlistOwnership = <
     getTransferWatchlistOwnershipMutationOptions(options),
     queryClient,
   )
+}
+
+export const getListWatchlistInvitesUrl = (
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/watchlists/${watchlistId}/invites?${stringifiedParams}`
+    : `/api/v1/watchlists/${watchlistId}/invites`
+}
+
+/**
+ * Open invites of the watchlist, newest first (owner only). Links are not shown again.
+ * @summary List Watchlist Invites
+ */
+export const listWatchlistInvites = async (
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+  options?: Parameters<typeof http>[1],
+): Promise<InvitePage> => {
+  return http<InvitePage>(getListWatchlistInvitesUrl(watchlistId, params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListWatchlistInvitesQueryKey = (
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+) => {
+  return [
+    `/api/v1/watchlists/${watchlistId}/invites`,
+    ...(params ? [params] : []),
+  ] as const
+}
+
+export const getListWatchlistInvitesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWatchlistInvites>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistInvites>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getListWatchlistInvitesQueryKey(watchlistId, params)
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listWatchlistInvites>>
+  > = ({ signal }) =>
+    listWatchlistInvites(watchlistId, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: watchlistId !== null && watchlistId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchlistInvites>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWatchlistInvitesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listWatchlistInvites>>
+>
+export type ListWatchlistInvitesQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Open invites of the watchlist, newest first (owner only). Links are not shown again.
+ * @summary List Watchlist Invites
+ */
+export function useListWatchlistInvites<
+  TData = Awaited<ReturnType<typeof listWatchlistInvites>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params: undefined | ListWatchlistInvitesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistInvites>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatchlistInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listWatchlistInvites>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Open invites of the watchlist, newest first (owner only). Links are not shown again.
+ * @summary List Watchlist Invites
+ */
+export function useListWatchlistInvites<
+  TData = Awaited<ReturnType<typeof listWatchlistInvites>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistInvites>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatchlistInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listWatchlistInvites>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Open invites of the watchlist, newest first (owner only). Links are not shown again.
+ * @summary List Watchlist Invites
+ */
+export function useListWatchlistInvites<
+  TData = Awaited<ReturnType<typeof listWatchlistInvites>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistInvites>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Open invites of the watchlist, newest first (owner only). Links are not shown again.
+ * @summary List Watchlist Invites
+ */
+export function useListWatchlistInvites<
+  TData = Awaited<ReturnType<typeof listWatchlistInvites>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistInvitesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistInvites>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getListWatchlistInvitesQueryOptions(
+    watchlistId,
+    params,
+    options,
+  )
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateWatchlistInviteUrl = (watchlistId: string) => {
+  return `/api/v1/watchlists/${watchlistId}/invites`
+}
+
+/**
+ * Create a one-time invite link (owner only); it works for INVITE_LIFETIME_DAYS days.
+ *
+ * The link is in this response only: the server keeps just a hash of it.
+ * @summary Create Watchlist Invite
+ */
+export const createWatchlistInvite = async (
+  watchlistId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<CreatedInviteResponse> => {
+  return http<CreatedInviteResponse>(getCreateWatchlistInviteUrl(watchlistId), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getCreateWatchlistInviteMutationKey = () =>
+  ['createWatchlistInvite'] as const
+
+export const getCreateWatchlistInviteMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createWatchlistInvite>>,
+    TError,
+    CreateWatchlistInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createWatchlistInvite>>,
+  TError,
+  CreateWatchlistInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateWatchlistInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createWatchlistInvite>>,
+    CreateWatchlistInviteMutationVariables
+  > = (props) => {
+    const { watchlistId } = props ?? {}
+
+    return createWatchlistInvite(watchlistId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateWatchlistInviteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createWatchlistInvite>>
+>
+
+export type CreateWatchlistInviteMutationError = ErrorType<ErrorResponse>
+export type CreateWatchlistInviteMutationVariables = { watchlistId: string }
+
+/**
+ * Create a one-time invite link (owner only); it works for INVITE_LIFETIME_DAYS days.
+ *
+ * The link is in this response only: the server keeps just a hash of it.
+ * @summary Create Watchlist Invite
+ */
+export const useCreateWatchlistInvite = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createWatchlistInvite>>,
+      TError,
+      CreateWatchlistInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createWatchlistInvite>>,
+  TError,
+  CreateWatchlistInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getCreateWatchlistInviteMutationOptions(options),
+    queryClient,
+  )
+}
+
+export const getRevokeWatchlistInviteUrl = (
+  watchlistId: string,
+  inviteId: string,
+) => {
+  return `/api/v1/watchlists/${watchlistId}/invites/${inviteId}`
+}
+
+/**
+ * Revoke an open invite (owner only): its link stops working.
+ * @summary Revoke Watchlist Invite
+ */
+export const revokeWatchlistInvite = async (
+  watchlistId: string,
+  inviteId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<void> => {
+  return http<void>(getRevokeWatchlistInviteUrl(watchlistId, inviteId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getRevokeWatchlistInviteMutationKey = () =>
+  ['revokeWatchlistInvite'] as const
+
+export const getRevokeWatchlistInviteMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof revokeWatchlistInvite>>,
+    TError,
+    RevokeWatchlistInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof revokeWatchlistInvite>>,
+  TError,
+  RevokeWatchlistInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRevokeWatchlistInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof revokeWatchlistInvite>>,
+    RevokeWatchlistInviteMutationVariables
+  > = (props) => {
+    const { watchlistId, inviteId } = props ?? {}
+
+    return revokeWatchlistInvite(watchlistId, inviteId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RevokeWatchlistInviteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof revokeWatchlistInvite>>
+>
+
+export type RevokeWatchlistInviteMutationError = ErrorType<ErrorResponse>
+export type RevokeWatchlistInviteMutationVariables = {
+  watchlistId: string
+  inviteId: string
+}
+
+/**
+ * Revoke an open invite (owner only): its link stops working.
+ * @summary Revoke Watchlist Invite
+ */
+export const useRevokeWatchlistInvite = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof revokeWatchlistInvite>>,
+      TError,
+      RevokeWatchlistInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof revokeWatchlistInvite>>,
+  TError,
+  RevokeWatchlistInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getRevokeWatchlistInviteMutationOptions(options),
+    queryClient,
+  )
+}
+
+export const getPreviewInviteUrl = (token: string) => {
+  return `/api/v1/invites/${token}`
+}
+
+/**
+ * Where the invite leads and who sent it, before accepting.
+ * @summary Preview Invite
+ */
+export const previewInvite = async (
+  token: string,
+  options?: Parameters<typeof http>[1],
+): Promise<InvitePreview> => {
+  return http<InvitePreview>(getPreviewInviteUrl(token), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getPreviewInviteQueryKey = (token: string) => {
+  return [`/api/v1/invites/${token}`] as const
+}
+
+export const getPreviewInviteQueryOptions = <
+  TData = Awaited<ReturnType<typeof previewInvite>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey = queryOptions?.queryKey ?? getPreviewInviteQueryKey(token)
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof previewInvite>>> = ({
+    signal,
+  }) => previewInvite(token, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: token !== null && token !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof previewInvite>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PreviewInviteQueryResult = NonNullable<
+  Awaited<ReturnType<typeof previewInvite>>
+>
+export type PreviewInviteQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Where the invite leads and who sent it, before accepting.
+ * @summary Preview Invite
+ */
+export function usePreviewInvite<
+  TData = Awaited<ReturnType<typeof previewInvite>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewInvite>>,
+          TError,
+          Awaited<ReturnType<typeof previewInvite>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Where the invite leads and who sent it, before accepting.
+ * @summary Preview Invite
+ */
+export function usePreviewInvite<
+  TData = Awaited<ReturnType<typeof previewInvite>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof previewInvite>>,
+          TError,
+          Awaited<ReturnType<typeof previewInvite>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Where the invite leads and who sent it, before accepting.
+ * @summary Preview Invite
+ */
+export function usePreviewInvite<
+  TData = Awaited<ReturnType<typeof previewInvite>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Where the invite leads and who sent it, before accepting.
+ * @summary Preview Invite
+ */
+export function usePreviewInvite<
+  TData = Awaited<ReturnType<typeof previewInvite>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  token: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof previewInvite>>, TError, TData>
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getPreviewInviteQueryOptions(token, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getAcceptInviteUrl = (token: string) => {
+  return `/api/v1/invites/${token}/accept`
+}
+
+/**
+ * Join the watchlist; the watchlist section is enabled for you.
+ *
+ * The link then stops working. If you are already a member, nothing changes and the
+ * link stays open for someone else.
+ * @summary Accept
+ */
+export const acceptInvite = async (
+  token: string,
+  options?: Parameters<typeof http>[1],
+): Promise<WatchlistResponse> => {
+  return http<WatchlistResponse>(getAcceptInviteUrl(token), {
+    ...options,
+    method: 'POST',
+  })
+}
+
+export const getAcceptInviteMutationKey = () => ['acceptInvite'] as const
+
+export const getAcceptInviteMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    TError,
+    AcceptInviteMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof acceptInvite>>,
+  TError,
+  AcceptInviteMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAcceptInviteMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof acceptInvite>>,
+    AcceptInviteMutationVariables
+  > = (props) => {
+    const { token } = props ?? {}
+
+    return acceptInvite(token, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type AcceptInviteMutationResult = NonNullable<
+  Awaited<ReturnType<typeof acceptInvite>>
+>
+
+export type AcceptInviteMutationError = ErrorType<ErrorResponse>
+export type AcceptInviteMutationVariables = { token: string }
+
+/**
+ * Join the watchlist; the watchlist section is enabled for you.
+ *
+ * The link then stops working. If you are already a member, nothing changes and the
+ * link stays open for someone else.
+ * @summary Accept
+ */
+export const useAcceptInvite = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof acceptInvite>>,
+      TError,
+      AcceptInviteMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof acceptInvite>>,
+  TError,
+  AcceptInviteMutationVariables,
+  TContext
+> => {
+  return useMutation(getAcceptInviteMutationOptions(options), queryClient)
 }
