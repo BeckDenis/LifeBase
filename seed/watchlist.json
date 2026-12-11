@@ -1,0 +1,120 @@
+{
+  "users": [
+    { "email": "anna@example.test", "display_name": "Anna Demo", "username": "anna_demo", "locale": "en" },
+    { "email": "boris@example.test", "display_name": "Борис Демо", "username": "boris_demo", "locale": "ru" },
+    { "email": "chen@example.test", "display_name": "Chen Demo", "username": "chen_demo", "locale": "en" }
+  ],
+  "watchlists": [
+    {
+      "name": "Movie night",
+      "owner": "anna@example.test",
+      "members": ["boris@example.test", "chen@example.test"],
+      "labels": [
+        { "name": "Weekend", "color": "blue" },
+        { "name": "With family", "color": "green" },
+        { "name": "Rewatch", "color": "orange" }
+      ],
+      "titles": [
+        {
+          "title": "The Matrix",
+          "kind": "movie",
+          "year": 1999,
+          "status": "done",
+          "tmdb": ["movie", 603],
+          "genres": [28, 878],
+          "labels": ["Rewatch"],
+          "watched_on": "2026-03-14",
+          "ratings": { "anna@example.test": 9, "boris@example.test": 8, "chen@example.test": 10 }
+        },
+        {
+          "title": "Spirited Away",
+          "original_title": "千と千尋の神隠し",
+          "kind": "anime",
+          "year": 2001,
+          "status": "done",
+          "tmdb": ["movie", 129],
+          "genres": [16, 10751, 14],
+          "labels": ["With family"],
+          "watched_on": "2026-05-02",
+          "ratings": { "anna@example.test": 10, "chen@example.test": 9 }
+        },
+        {
+          "title": "Toy Story",
+          "kind": "cartoon",
+          "year": 1995,
+          "status": "done",
+          "tmdb": ["movie", 862],
+          "genres": [16, 12, 10751, 35],
+          "labels": ["With family"],
+          "watched_on": "2026-06-21"
+        },
+        {
+          "title": "Breaking Bad",
+          "kind": "series",
+          "year": 2008,
+          "status": "now",
+          "tmdb": ["tv", 1396],
+          "genres": [18, 80],
+          "season": 3,
+          "episode": 7,
+          "note": "Two episodes on Fridays."
+        },
+        {
+          "title": "Avatar: The Last Airbender",
+          "kind": "animated_series",
+          "year": 2005,
+          "status": "pause",
+          "tmdb": ["tv", 246],
+          "genres": [16, 10759, 10765],
+          "season": 2,
+          "episode": 1
+        },
+        {
+          "title": "Interstellar",
+          "kind": "movie",
+          "year": 2014,
+          "status": "want",
+          "tmdb": ["movie", 157336],
+          "genres": [12, 18, 878],
+          "labels": ["Weekend"],
+          "note": "Watch on the big screen."
+        },
+        {
+          "title": "Your Name.",
+          "original_title": "君の名は。",
+          "kind": "anime",
+          "year": 2016,
+          "status": "want",
+          "tmdb": ["movie", 372058],
+          "genres": [16, 10749, 18]
+        },
+        {
+          "title": "A film recommended by a friend",
+          "kind": "movie",
+          "status": "want",
+          "note": "Added by hand: not found on TMDB yet."
+        }
+      ]
+    },
+    {
+      "name": "Сериалы",
+      "owner": "boris@example.test",
+      "members": [],
+      "labels": [{ "name": "Комедия на вечер", "color": "purple" }],
+      "titles": [
+        {
+          "title": "Друзья",
+          "original_title": "Friends",
+          "kind": "series",
+          "year": 1994,
+          "status": "done",
+          "tmdb": ["tv", 1668],
+          "genres": [35],
+          "labels": ["Комедия на вечер"],
+          "watched_on": "2025-12-31",
+          "ratings": { "boris@example.test": 8 }
+        }
+      ]
+    }
+  ]
+}

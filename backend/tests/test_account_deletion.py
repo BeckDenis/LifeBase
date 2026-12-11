@@ -1,6 +1,7 @@
 """Account deletion with a grace period. Made-up demo values only."""
 
 import io
+import uuid
 from collections.abc import Callable
 from datetime import timedelta
 
@@ -13,7 +14,16 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.cli.manage_users import main as manage_users
 from app.core.storage import LocalFileStorage, get_storage
-from app.models import AuthSession, Base, Provider, User, UserIdentity
+from app.models import (
+    AuthSession,
+    Base,
+    Provider,
+    Title,
+    TitleKind,
+    TitleRating,
+    User,
+    UserIdentity,
+)
 from app.models.common import utc_now
 from app.services.account_deletion import purge_due_accounts
 from tests.conftest import SignedInUser
@@ -227,6 +237,11 @@ def test_purge_removes_all_of_the_users_data(
     theirs = client.post("/api/v1/watchlists", json={"name": "B list"}, headers=user_b.headers)
     link = client.post(f"/api/v1/watchlists/{theirs.json()['id']}/invites", headers=user_b.headers)
     client.post(f"/api/v1/invites/{link.json()['token']}/accept", headers=user_a.headers)
+    # User A rates an entry in user B's watchlist (the entry stays after the purge).
+    entry = Title(watchlist_id=uuid.UUID(theirs.json()["id"]), title="Demo", kind=TitleKind.MOVIE)
+    entry.ratings = [TitleRating(user_id=user_a.user.id, rating=7)]
+    db_session.add(entry)
+    db_session.commit()
     client.put(
         "/api/v1/auth/me/avatar",
         files={"file": ("a.png", png(), "image/png")},
@@ -252,6 +267,8 @@ def test_purge_removes_all_of_the_users_data(
     assert deleted == ["user-a@example.test"]
     assert reload(db_session, a_id) is None
     assert all(count == 0 for count in rows_of(db_session, a_id).values())
+    # User A's rating went with the account; the entry in user B's watchlist stays.
+    assert db_session.scalar(select(func.count()).select_from(Title)) == 1
     # Other users keep everything.
     assert reload(db_session, b_id) is not None
     assert rows_of(db_session, b_id) == b_rows
