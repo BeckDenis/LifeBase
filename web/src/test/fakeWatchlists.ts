@@ -1,10 +1,13 @@
 import type {
   CreatedInviteResponse,
   InvitePreview,
+  LabelResponse,
   MemberResponse,
+  TitleResponse,
   WatchlistResponse,
 } from '@/api/generated'
 import { demoUser, json, type FakeRoutes } from './fakeApi'
+import { fakeTitles } from './fakeTitles'
 
 let nextId = 0
 
@@ -55,6 +58,9 @@ export interface FakeWatchlistData {
   members?: MemberResponse[]
   /** Invites by token, as the preview shows them; accepting adds the watchlist. */
   previews?: Record<string, InvitePreview>
+  /** Entries and labels of the watchlists. */
+  titles?: TitleResponse[]
+  labels?: LabelResponse[]
 }
 
 function page<T>(items: T[]) {
@@ -70,8 +76,13 @@ export function fakeWatchlists(
   let members = [...(data.members ?? [demoMember()])]
   const invites: CreatedInviteResponse[] = []
   const previews = data.previews ?? {}
+  const titles = fakeTitles(data.titles ?? [], data.labels ?? [])
 
   return ({ method, path, body }) => {
+    const entries = titles({ method, path, body })
+    if (entries) {
+      return entries
+    }
     const url = new URL(path, 'http://site')
     const invite = /^\/api\/v1\/invites\/([^/]+)(\/accept)?$/.exec(url.pathname)
     if (invite) {

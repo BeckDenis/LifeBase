@@ -1,0 +1,132 @@
+import type {
+  GenreResponse,
+  LabelResponse,
+  TitleResponse,
+} from '@/api/generated'
+import { json, type FakeRoutes } from './fakeApi'
+
+/** A few genres of the fixed TMDB list, with made-up IDs. */
+export const DEMO_GENRES: GenreResponse[] = [
+  {
+    id: 'genre-drama',
+    tmdb_id: 18,
+    name_en: 'Drama',
+    name_ru: '\u0414\u0440\u0430\u043c\u0430',
+  },
+  {
+    id: 'genre-comedy',
+    tmdb_id: 35,
+    name_en: 'Comedy',
+    name_ru: '\u041a\u043e\u043c\u0435\u0434\u0438\u044f',
+  },
+  {
+    id: 'genre-scifi',
+    tmdb_id: 878,
+    name_en: 'Science Fiction',
+    name_ru: '\u0424\u0430\u043d\u0442\u0430\u0441\u0442\u0438\u043a\u0430',
+  },
+]
+
+let nextId = 0
+
+/** A made-up entry of a watchlist. */
+export function demoTitle(
+  watchlistId: string,
+  title: string,
+  changes: Partial<TitleResponse> = {},
+): TitleResponse {
+  nextId += 1
+  return {
+    id: `00000000-0000-4000-c000-${String(nextId).padStart(12, '0')}`,
+    watchlist_id: watchlistId,
+    title,
+    title_edited: false,
+    original_title: null,
+    kind: 'movie',
+    year: null,
+    status: 'want',
+    tmdb_type: null,
+    tmdb_id: null,
+    poster_path: null,
+    note: null,
+    watched_on: null,
+    season: null,
+    episode: null,
+    genres: [],
+    labels: [],
+    my_rating: null,
+    average_rating: null,
+    rating_count: 0,
+    ratings: [],
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...changes,
+  }
+}
+
+export function demoLabel(
+  watchlistId: string,
+  name: string,
+  changes: Partial<LabelResponse> = {},
+): LabelResponse {
+  nextId += 1
+  return {
+    id: `00000000-0000-4000-d000-${String(nextId).padStart(12, '0')}`,
+    watchlist_id: watchlistId,
+    name,
+    color: 'blue',
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+    ...changes,
+  }
+}
+
+/**
+ * Entries, genres and labels: filters as the API applies them (sorting aside: the
+ * entries keep the order given).
+ */
+export function fakeTitles(
+  titles: TitleResponse[],
+  labels: LabelResponse[],
+): FakeRoutes {
+  return ({ path }) => {
+    const url = new URL(path, 'http://site')
+    if (url.pathname === '/api/v1/genres') {
+      return json(200, DEMO_GENRES)
+    }
+    const labelsOf = /^\/api\/v1\/watchlists\/([^/]+)\/labels$/.exec(
+      url.pathname,
+    )
+    if (labelsOf) {
+      const items = labels.filter((label) => label.watchlist_id === labelsOf[1])
+      return json(200, { total: items.length, limit: 100, offset: 0, items })
+    }
+    if (url.pathname !== '/api/v1/titles') {
+      return undefined
+    }
+    const get = (name: string) => url.searchParams.get(name)
+    const statuses = url.searchParams.getAll('status')
+    const kinds = url.searchParams.getAll('kind')
+    const q = get('q')?.toLowerCase()
+    const matching = titles.filter(
+      (title) =>
+        title.watchlist_id === get('watchlist_id') &&
+        (statuses.length === 0 || statuses.includes(title.status)) &&
+        (kinds.length === 0 || kinds.includes(title.kind)) &&
+        (!get('genre_id') ||
+          title.genres.some((genre) => genre.id === get('genre_id'))) &&
+        (!get('label_id') ||
+          title.labels.some((label) => label.id === get('label_id'))) &&
+        (get('not_rated_by_me') !== 'true' || title.my_rating === null) &&
+        (!q || title.title.toLowerCase().includes(q)),
+    )
+    const limit = Number(get('limit') ?? 50)
+    const offset = Number(get('offset') ?? 0)
+    return json(200, {
+      total: matching.length,
+      limit,
+      offset,
+      items: matching.slice(offset, offset + limit),
+    })
+  }
+}

@@ -54,7 +54,6 @@
     "leaveOwner": "The watchlist passes to its longest-standing member. Your ratings in it are removed.",
     "leaveLast": "You are its only member, so leaving deletes the watchlist with all its entries. This cannot be undone.",
     "leaveConfirm": "Leave",
-    "entriesComingSoon": "The entries will appear here soon.",
     "people": "People",
     "you": "you",
     "memberActions": "Actions for {{name}}",
@@ -92,6 +91,62 @@
     "alreadyMember": "You are already in this watchlist.",
     "open": "Open the watchlist",
     "home": "Go to the home page"
+  },
+  "entries": {
+    "status": {
+      "want": "Want to watch",
+      "now": "Watching",
+      "pause": "Paused",
+      "done": "Watched"
+    },
+    "statusFilter": {
+      "all": "All",
+      "want": "Want",
+      "now": "Watching",
+      "pause": "Paused",
+      "done": "Watched"
+    },
+    "kind": {
+      "movie": "Movie",
+      "series": "Series",
+      "cartoon": "Cartoon",
+      "animated_series": "Animated series",
+      "anime": "Anime"
+    },
+    "sort": {
+      "newest": "Recently added",
+      "oldest": "Added first",
+      "title": "By title",
+      "year_newest": "Newest releases",
+      "year_oldest": "Oldest releases",
+      "watched_recently": "Recently watched",
+      "top_rated": "Top rated"
+    },
+    "filters": {
+      "status": "Status",
+      "search": "Search by title",
+      "genre": "Genre",
+      "allGenres": "All genres",
+      "kind": "Type",
+      "allKinds": "All types",
+      "label": "Label",
+      "allLabels": "All labels",
+      "sort": "Sort",
+      "notRatedByMe": "Not rated by me",
+      "more": "Filters",
+      "reset": "Reset filters"
+    },
+    "list": {
+      "empty": "The watchlist is empty. Add the first movie or show.",
+      "nothingFound": "Nothing found. Try other filters.",
+      "showMore": "Show more",
+      "shown": "Shown {{shown}} of {{total}}",
+      "myRating": "Me",
+      "average": "Average",
+      "noRating": "no rating",
+      "ratingOf": "{{name}}: {{rating}}",
+      "progress": "S{{season}} · E{{episode}}"
+    }
   },
   "common": {
     "comingSoon": "This page is coming soon.",
