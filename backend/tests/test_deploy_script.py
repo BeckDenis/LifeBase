@@ -2,6 +2,7 @@
 
 import importlib.util
 import subprocess
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -45,7 +46,7 @@ def test_server_joins_the_shared_caddy() -> None:
     script = deploy.remote_script("sha-0123456789ab")
 
     assert "docker compose -f docker-compose.yml -f compose.edge.yml " in script
-    assert all(local.is_file() for local in deploy.COMPOSE_FILES)
+    assert all(path.is_file() for path in deploy.COMPOSE_FILES)
 
 
 def test_both_compose_files_are_copied(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -54,11 +55,9 @@ def test_both_compose_files_are_copied(monkeypatch: pytest.MonkeyPatch) -> None:
 
     deploy.main(["--host", "ubuntu@203.0.113.10", "--tag", "sha-0123456789ab"])
 
-    targets = [command[-1] for command in fake.commands if command[0] == "scp"]
-    assert targets == [
-        "ubuntu@203.0.113.10:lifebase/docker-compose.yml",
-        "ubuntu@203.0.113.10:lifebase/compose.edge.yml",
-    ]
+    (scp,) = [command for command in fake.commands if command[0] == "scp"]
+    assert scp[-1] == "ubuntu@203.0.113.10:lifebase/"
+    assert [Path(arg).name for arg in scp[-3:-1]] == ["docker-compose.yml", "compose.edge.yml"]
 
 
 @pytest.mark.parametrize("tag", ["latest", "sha-0123", "sha-0123456789ab && reboot", ""])
@@ -107,7 +106,7 @@ def test_every_ssh_and_scp_call_never_prompts(monkeypatch: pytest.MonkeyPatch) -
     code = deploy.main(["--host", "ubuntu@203.0.113.10", "--tag", "sha-0123456789ab"])
 
     assert code == 0
-    assert [command[0] for command in fake.commands] == ["ssh", "ssh", "scp", "scp", "ssh"]
+    assert [command[0] for command in fake.commands] == ["ssh", "scp", "ssh"]
     for command in fake.commands:
         assert "BatchMode=yes" in command
         assert "ConnectTimeout=15" in command

@@ -27,7 +27,7 @@ Deploying is one command from the administrator's machine, after the release wor
 ```
 It copies the Compose files, writes `release.env`, downloads the images and runs `docker compose up -d --no-build --wait`: the `migrate` container applies migrations, then the backend starts and must become healthy, then the website container. The shared Caddy must be running first: it creates the `edge` network. A rollback across a migration needs the migration's downgrade first, so migrations are written to be backward compatible.
 
-SSH runs without questions (`BatchMode`): if the key is not in ssh-agent or the address is not in `~/.ssh/known_hosts` yet, the script stops at once with a hint instead of waiting for an answer. Use the address SSH already knows, or connect once by hand to confirm a new one.
+The server's firewall allows 6 SSH connections in 30 seconds from one address and blocks the address for 30 more seconds after that (every new attempt restarts the wait); a deployment uses three, so avoid other SSH commands right before it. SSH runs without questions (`BatchMode`): if the key is not in ssh-agent or the address is not in `~/.ssh/known_hosts` yet, the script stops at once with a hint instead of waiting for an answer. Use the address SSH already knows, or connect once by hand to confirm a new one.
 
 Deployments are started by hand on purpose: the key to the server stays on the administrator's machine instead of in GitHub secrets, and every release is deliberate.
 

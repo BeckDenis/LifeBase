@@ -26,11 +26,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-# Local file -> name on the server, in the order Compose merges them.
-COMPOSE_FILES = {
-    REPO_ROOT / "docker-compose.yml": "docker-compose.yml",
-    REPO_ROOT / "deploy" / "compose.edge.yml": "compose.edge.yml",
-}
+# Copied to the server under their own names, in the order Compose merges them.
+COMPOSE_FILES = (REPO_ROOT / "docker-compose.yml", REPO_ROOT / "deploy" / "compose.edge.yml")
 REMOTE_DIR = "lifebase"  # in the deploy user's home directory
 TAG_PATTERN = re.compile(r"^sha-[0-9a-f]{12}$")
 # No prompts (unknown host key, passphrase): fail instead, and give up on a dead address.
@@ -54,7 +51,7 @@ def remote_script(tag: str) -> str:
     """Shell commands run on the server for one release."""
     if not TAG_PATTERN.fullmatch(tag):
         raise ValueError(f"not a release tag: {tag!r}")
-    files = " ".join(f"-f {name}" for name in COMPOSE_FILES.values())
+    files = " ".join(f"-f {path.name}" for path in COMPOSE_FILES)
     compose = f"docker compose {files} --env-file .env --env-file release.env"
     return " && ".join(
         [
@@ -77,8 +74,13 @@ def run(command: Sequence[str]) -> str:
 
 
 def can_connect(host: str) -> bool:
-    """Whether SSH reaches the host with the agent's key and a known host key."""
-    return subprocess.run(["ssh", *SSH_OPTIONS, host, "true"], check=False).returncode == 0
+    """Whether SSH reaches the host with the agent's key and a known host key.
+
+    The same connection creates the release directory: the server's firewall allows
+    6 SSH connections in 30 seconds, so a deployment uses as few as it can (three).
+    """
+    command = ["ssh", *SSH_OPTIONS, host, f"mkdir -p ~/{REMOTE_DIR}"]
+    return subprocess.run(command, check=False).returncode == 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -103,12 +105,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     print(f"Deploying {tag} to {args.host}")
 
-    subprocess.run(["ssh", *SSH_OPTIONS, args.host, f"mkdir -p ~/{REMOTE_DIR}"], check=True)
-    for local, name in COMPOSE_FILES.items():
-        subprocess.run(
-            ["scp", "-q", *SSH_OPTIONS, str(local), f"{args.host}:{REMOTE_DIR}/{name}"],
-            check=True,
-        )
+    files = [str(path) for path in COMPOSE_FILES]
+    subprocess.run(["scp", "-q", *SSH_OPTIONS, *files, f"{args.host}:{REMOTE_DIR}/"], check=True)
     subprocess.run(["ssh", *SSH_OPTIONS, args.host, remote_script(tag)], check=True)
     print(f"Deployed {tag}")
     return 0
