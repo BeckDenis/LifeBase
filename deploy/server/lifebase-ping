@@ -2,7 +2,7 @@
 # Reports the result of a LifeBase job to Healthchecks.io, which alerts (Telegram) when a
 # report is missing or failed. Used as ExecStopPost= in the job's systemd unit, so it
 # runs after both success and failure and reads systemd's SERVICE_RESULT.
-# Usage: lifebase-ping <site|backup|purge>
+# Usage: lifebase-ping <site|backup|purge|tmdb>
 # Ping URLs: /etc/lifebase/monitoring.env (not in the repository).
 set -eu
 
@@ -12,7 +12,8 @@ case "${1:-}" in
     site) url=${HC_SITE_URL:-} ;;
     backup) url=${HC_BACKUP_URL:-} ;;
     purge) url=${HC_PURGE_URL:-} ;;
-    *) echo "usage: lifebase-ping <site|backup|purge>" >&2; exit 2 ;;
+    tmdb) url=${HC_TMDB_URL:-} ;;
+    *) echo "usage: lifebase-ping <site|backup|purge|tmdb>" >&2; exit 2 ;;
 esac
 [ -n "$url" ] || exit 0
 

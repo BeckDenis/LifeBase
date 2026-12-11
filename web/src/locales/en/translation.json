@@ -96,6 +96,10 @@
     "cancel": "Cancel deletion",
     "scheduled": "Your account will be deleted on {{date}}. To cancel, sign in again before then."
   },
+  "tmdb": {
+    "title": "Movie data",
+    "notice": "This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB."
+  },
   "privacy": {
     "title": "Privacy policy",
     "intro": "LifeBase is a small personal portal. This policy explains what data it keeps about you and why. It is a basic version; a complete policy will replace it before the portal opens to the public.",
@@ -117,7 +121,7 @@
     },
     "sharing": {
       "title": "Who else gets it",
-      "text": "We do not sell or pass your data to third parties for their own use. OVHcloud stores the server and its copies for us and does not use the data. Cloudflare stores the backups, which are encrypted before they leave the server, so it cannot read them. Google only confirms who you are when you sign in."
+      "text": "We do not sell or pass your data to third parties for their own use. OVHcloud stores the server and its copies for us and does not use the data. Cloudflare stores the backups, which are encrypted before they leave the server, so it cannot read them. Google only confirms who you are when you sign in. When you search for a movie or a show, the server sends TMDB (The Movie Database) only the search text and the language, nothing about you. Your browser loads posters directly from TMDB's image server, so TMDB sees your IP address, as any website you open does."
     },
     "deletion": {
       "title": "Deleting your data",

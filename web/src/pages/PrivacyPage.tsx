@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { TmdbAttribution } from '@/components/TmdbAttribution'
 import { Button } from '@/components/ui/button'
 
 const SECTIONS = [
@@ -37,6 +38,10 @@ export function PrivacyPage() {
             <p className="leading-relaxed">{t(`privacy.${section}.text`)}</p>
           </section>
         ))}
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">{t('tmdb.title')}</h2>
+          <TmdbAttribution />
+        </section>
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">
             {t('privacy.contact.title')}

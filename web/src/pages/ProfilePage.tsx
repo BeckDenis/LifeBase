@@ -16,6 +16,7 @@ import {
   useStoreProfile,
 } from '@/auth/session'
 import { ChoiceButton } from '@/components/ChoiceButton'
+import { TmdbAttribution } from '@/components/TmdbAttribution'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -411,6 +412,10 @@ export function ProfilePage() {
       <AppearanceCard />
       <SectionsCard />
       <AccountCard />
+      <footer className="space-y-2 border-t pt-4">
+        <h2 className="text-sm font-medium">{t('tmdb.title')}</h2>
+        <TmdbAttribution />
+      </footer>
     </div>
   )
 }

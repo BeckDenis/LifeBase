@@ -43,6 +43,14 @@ function picture(name: string, size: number): File {
 }
 
 describe('ProfilePage', () => {
+  it('credits TMDB as the source of movie data', async () => {
+    await openProfile()
+    expect(screen.getByRole('img', { name: 'TMDB' })).toBeInTheDocument()
+    expect(
+      screen.getByText(/uses TMDB and the TMDB APIs but is not endorsed/),
+    ).toBeInTheDocument()
+  })
+
   it('saves a new name with its button', async () => {
     const { calls, events } = await openProfile()
     const save = within(formOf('Display name')).getByRole('button', {
