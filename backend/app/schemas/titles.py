@@ -40,6 +40,14 @@ class GenreResponse(BaseModel):
         return cls(id=genre.id, tmdb_id=genre.tmdb_id, name_en=genre.name_en, name_ru=genre.name_ru)
 
 
+class MemberRating(BaseModel):
+    """One member's rating of an entry; the name and avatar come from the watchlist's
+    members (`GET /watchlists/{id}/members`)."""
+
+    user_id: uuid.UUID
+    rating: int
+
+
 class TitleResponse(BaseModel):
     """An entry as the watchlist's members see it. Status, note, watch date and series
     progress are shared by all members; ratings are per member."""
@@ -69,6 +77,9 @@ class TitleResponse(BaseModel):
     my_rating: int | None = Field(description="The signed-in member's rating, 1-10.")
     average_rating: float | None = Field(description="Average of the members' ratings.")
     rating_count: int = Field(description="How many members rated the entry.")
+    ratings: list[MemberRating] = Field(
+        description="Every member's rating, earliest first, for showing each person's on a card."
+    )
     created_at: datetime
     updated_at: datetime
 
@@ -96,6 +107,9 @@ class TitleResponse(BaseModel):
             my_rating=view.my_rating,
             average_rating=None if view.average_rating is None else round(view.average_rating, 2),
             rating_count=view.rating_count,
+            ratings=[
+                MemberRating(user_id=user_id, rating=rating) for user_id, rating in view.ratings
+            ],
             created_at=title.created_at,
             updated_at=title.updated_at,
         )

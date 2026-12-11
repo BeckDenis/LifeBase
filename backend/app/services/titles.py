@@ -85,6 +85,8 @@ class TitleView:
     my_rating: int | None
     average_rating: float | None
     rating_count: int
+    # Every member's rating as (user id, rating), so a card can show each person's.
+    ratings: list[tuple[uuid.UUID, int]]
 
 
 def _average_rating() -> Any:
@@ -193,31 +195,34 @@ def list_titles(
 
 
 def views_of(session: Session, titles: Sequence[Title], viewer: User) -> list[TitleView]:
-    """Ratings for a page of entries in two queries: averages and the viewer's own."""
+    """Ratings for a page of entries in one query: everyone's, the viewer's own among them.
+
+    A watchlist has at most `MAX_WATCHLIST_MEMBERS` members, so a page carries at most that
+    many ratings per entry.
+    """
     ids = [title.id for title in titles]
     if not ids:
         return []
-    stats = {
-        title_id: (float(average), int(count))
-        for title_id, average, count in session.execute(
-            select(TitleRating.title_id, func.avg(TitleRating.rating), func.count())
-            .where(TitleRating.title_id.in_(ids))
-            .group_by(TitleRating.title_id)
-        )
-    }
-    mine: dict[uuid.UUID, int] = {
-        title_id: rating
-        for title_id, rating in session.execute(
-            select(TitleRating.title_id, TitleRating.rating).where(
-                TitleRating.title_id.in_(ids), TitleRating.user_id == viewer.id
-            )
-        )
-    }
+    ratings: dict[uuid.UUID, list[tuple[uuid.UUID, int]]] = {title_id: [] for title_id in ids}
+    for title_id, user_id, rating in session.execute(
+        select(TitleRating.title_id, TitleRating.user_id, TitleRating.rating)
+        .where(TitleRating.title_id.in_(ids))
+        .order_by(TitleRating.created_at, TitleRating.user_id)
+    ):
+        ratings[title_id].append((user_id, rating))
     views = []
     for title in titles:
-        average, count = stats.get(title.id, (None, 0))
+        given = ratings[title.id]
+        values = [rating for _, rating in given]
         views.append(
-            TitleView(title, shown_title(title, viewer.locale), mine.get(title.id), average, count)
+            TitleView(
+                title,
+                shown_title(title, viewer.locale),
+                next((rating for user_id, rating in given if user_id == viewer.id), None),
+                sum(values) / len(values) if values else None,
+                len(values),
+                given,
+            )
         )
     return views
 

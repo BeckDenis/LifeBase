@@ -361,3 +361,48 @@ def test_people_outside_the_watchlist_cannot_rate_or_see_ratings(
         assert response.json() == {"error": {"code": "title_not_found"}}
     after = client.get(f"{TITLES}/{entry['id']}", headers=user_a.headers).json()
     assert (after["average_rating"], after["rating_count"]) == (9.0, 1)
+
+
+def test_the_listing_carries_every_members_rating(
+    client: TestClient, user_a: SignedInUser, user_b: SignedInUser, watchlist_id: str
+) -> None:
+    join(client, user_a, user_b, watchlist_id)
+    rated = add_title(client, user_a, watchlist_id, "Rated")
+    add_title(client, user_a, watchlist_id, "Unrated")
+    rate(client, user_a, rated["id"], 8)
+    rate(client, user_b, rated["id"], 5)
+
+    items = client.get(
+        TITLES, params={"watchlist_id": watchlist_id, "sort": "title"}, headers=user_b.headers
+    ).json()["items"]
+    by_title = {item["title"]: item for item in items}
+    assert by_title["Rated"]["ratings"] == [
+        {"user_id": str(user_a.user.id), "rating": 8},
+        {"user_id": str(user_b.user.id), "rating": 5},
+    ]
+    assert by_title["Rated"]["my_rating"] == 5
+    assert by_title["Rated"]["average_rating"] == 6.5
+    assert by_title["Unrated"]["ratings"] == []
+    assert by_title["Unrated"]["average_rating"] is None
+
+
+def test_watchlists_count_their_entries_by_status(
+    client: TestClient, user_a: SignedInUser, watchlist_id: str
+) -> None:
+    empty = client.get(f"{WATCHLISTS}/{watchlist_id}", headers=user_a.headers).json()
+    assert empty["title_counts"] == {"total": 0, "want": 0, "now": 0, "pause": 0, "done": 0}
+
+    add_title(client, user_a, watchlist_id, "One")
+    add_title(client, user_a, watchlist_id, "Two")
+    add_title(client, user_a, watchlist_id, "Three", status="done")
+    other = create_watchlist(client, user_a, "Other list")
+    add_title(client, user_a, other, "Elsewhere", status="now")
+
+    counts = {"total": 3, "want": 2, "now": 0, "pause": 0, "done": 1}
+    one = client.get(f"{WATCHLISTS}/{watchlist_id}", headers=user_a.headers).json()
+    assert one["title_counts"] == counts
+    page = client.get(WATCHLISTS, headers=user_a.headers).json()["items"]
+    assert {item["name"]: item["title_counts"] for item in page} == {
+        "Demo list": counts,
+        "Other list": {"total": 1, "want": 0, "now": 1, "pause": 0, "done": 0},
+    }
