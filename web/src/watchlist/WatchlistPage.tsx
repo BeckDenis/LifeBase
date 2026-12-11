@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { errorMessage } from '@/i18n/errors'
 import { useWatchlistCache } from './cache'
+import { EntryList } from './entries/EntryList'
 import { ConfirmDialog } from './ConfirmDialog'
 import { WATCHLISTS_PAGE } from './limits'
 import { MembersDialog } from './MembersDialog'
@@ -122,9 +123,7 @@ export function WatchlistPage() {
           </DropdownMenu>
         </div>
       </div>
-      <p className="text-muted-foreground">
-        {t('watchlist.entriesComingSoon')}
-      </p>
+      <EntryList watchlist={watchlist} />
       <MembersDialog
         open={dialog === 'people'}
         onOpenChange={close}
