@@ -23,12 +23,14 @@ import { useWatchlistCache } from './cache'
 import { EntryList } from './entries/EntryList'
 import { ConfirmDialog } from './ConfirmDialog'
 import { WATCHLISTS_PAGE } from './limits'
+import { LabelsDialog } from './LabelsDialog'
 import { MembersDialog } from './MembersDialog'
 import { WatchlistNameDialog } from './WatchlistNameDialog'
 
-type OpenDialog = 'create' | 'rename' | 'delete' | 'leave' | 'people' | null
+type OpenDialog =
+  'create' | 'rename' | 'delete' | 'leave' | 'people' | 'labels' | null
 
-/** One watchlist: its name, summary and actions; the entries come in the next step. */
+/** One watchlist: its name, summary, actions and entries. */
 export function WatchlistPage() {
   const { t } = useTranslation()
   const { watchlistId = '' } = useParams()
@@ -99,6 +101,10 @@ export function WatchlistPage() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setDialog('labels')}>
+                {t('entries.labels.menu')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => setDialog('create')}>
                 {t('watchlist.create')}
               </DropdownMenuItem>
@@ -128,6 +134,11 @@ export function WatchlistPage() {
         open={dialog === 'people'}
         onOpenChange={close}
         watchlist={watchlist}
+      />
+      <LabelsDialog
+        watchlistId={watchlist.id}
+        open={dialog === 'labels'}
+        onOpenChange={close}
       />
       <WatchlistNameDialog open={dialog === 'create'} onOpenChange={close} />
       <WatchlistNameDialog

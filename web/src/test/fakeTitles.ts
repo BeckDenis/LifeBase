@@ -1,7 +1,11 @@
 import type {
   GenreResponse,
+  LabelCreate,
   LabelResponse,
+  LabelUpdate,
+  MediaSearchResult,
   RatingResponse,
+  TitleCreate,
   TitleResponse,
   TitleUpdate,
 } from '@/api/generated'
@@ -91,7 +95,84 @@ export function fakeTitles(
   titles: TitleResponse[],
   labels: LabelResponse[],
   ratings: Record<string, RatingResponse[]> = {},
+  media: MediaSearchResult[] = [],
 ): FakeRoutes {
+  const replaceLabel = (id: string, next: LabelResponse | null) => {
+    titles.forEach((title, index) => {
+      titles[index] = {
+        ...title,
+        labels: title.labels.flatMap((label) =>
+          label.id !== id ? [label] : next ? [next] : [],
+        ),
+      }
+    })
+  }
+  const oneLabelRoute = (
+    id: string,
+    method: string,
+    body: unknown,
+  ): Response => {
+    const index = labels.findIndex((item) => item.id === id)
+    if (index < 0) {
+      return json(404, { error: { code: 'label_not_found' } })
+    }
+    if (method === 'DELETE') {
+      labels.splice(index, 1)
+      replaceLabel(id, null)
+      return new Response(null, { status: 204 })
+    }
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the page sends a LabelUpdate
+    const changes = body as LabelUpdate
+    const next = {
+      ...labels[index],
+      ...(changes.name ? { name: changes.name } : {}),
+      ...(changes.color ? { color: changes.color } : {}),
+    }
+    if (
+      labels.some(
+        (item) =>
+          item.id !== id &&
+          item.watchlist_id === next.watchlist_id &&
+          item.name === next.name,
+      )
+    ) {
+      return json(409, { error: { code: 'label_already_exists' } })
+    }
+    labels[index] = next
+    replaceLabel(id, next)
+    return json(200, next)
+  }
+  const createTitle = (body: unknown): Response => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the page sends a TitleCreate
+    const data = body as TitleCreate
+    if (
+      data.tmdb_id &&
+      titles.some(
+        (title) =>
+          title.watchlist_id === data.watchlist_id &&
+          title.tmdb_id === data.tmdb_id &&
+          title.tmdb_type === data.tmdb_type,
+      )
+    ) {
+      return json(409, { error: { code: 'title_already_in_watchlist' } })
+    }
+    const created = demoTitle(data.watchlist_id, data.title, {
+      kind: data.kind,
+      status: data.status ?? 'want',
+      year: data.year ?? null,
+      tmdb_type: data.tmdb_type ?? null,
+      tmdb_id: data.tmdb_id ?? null,
+      poster_path: data.poster_path ?? null,
+      original_title: data.original_title ?? null,
+      watched_on: data.watched_on ?? null,
+      genres: DEMO_GENRES.filter((genre) =>
+        (data.genre_ids ?? []).includes(genre.id),
+      ),
+      labels: labels.filter((item) => (data.label_ids ?? []).includes(item.id)),
+    })
+    titles.unshift(created)
+    return json(201, created)
+  }
   const entry = (
     id: string,
     part: string | undefined,
@@ -155,18 +236,59 @@ export function fakeTitles(
     if (one) {
       return entry(one[1], one[2], method, body)
     }
+    if (url.pathname === '/api/v1/media/search') {
+      const q = url.searchParams.get('q')?.toLowerCase() ?? ''
+      const watchlistId = url.searchParams.get('watchlist_id')
+      const items = media
+        .filter((result) => result.title.toLowerCase().includes(q))
+        .map((result) => ({
+          ...result,
+          title_id:
+            titles.find(
+              (title) =>
+                title.watchlist_id === watchlistId &&
+                title.tmdb_id === result.tmdb_id &&
+                title.tmdb_type === result.tmdb_type,
+            )?.id ?? null,
+        }))
+      return json(200, { items })
+    }
+    const oneLabel = /^\/api\/v1\/labels\/([^/]+)$/.exec(url.pathname)
+    if (oneLabel) {
+      return oneLabelRoute(oneLabel[1], method, body)
+    }
     if (url.pathname === '/api/v1/genres') {
       return json(200, DEMO_GENRES)
     }
     const labelsOf = /^\/api\/v1\/watchlists\/([^/]+)\/labels$/.exec(
       url.pathname,
     )
+    if (labelsOf && method === 'POST') {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the page sends a LabelCreate
+      const data = body as LabelCreate
+      if (
+        labels.some(
+          (item) =>
+            item.watchlist_id === labelsOf[1] && item.name === data.name,
+        )
+      ) {
+        return json(409, { error: { code: 'label_already_exists' } })
+      }
+      const created = demoLabel(labelsOf[1], data.name, {
+        color: data.color ?? 'gray',
+      })
+      labels.push(created)
+      return json(201, created)
+    }
     if (labelsOf) {
       const items = labels.filter((label) => label.watchlist_id === labelsOf[1])
       return json(200, { total: items.length, limit: 100, offset: 0, items })
     }
     if (url.pathname !== '/api/v1/titles') {
       return undefined
+    }
+    if (method === 'POST') {
+      return createTitle(body)
     }
     const get = (name: string) => url.searchParams.get(name)
     const statuses = url.searchParams.getAll('status')

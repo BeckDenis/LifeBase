@@ -170,6 +170,48 @@
       "deleteText": "The entry and everyone's ratings of it are deleted for all members. This cannot be undone.",
       "deleteConfirm": "Delete",
       "close": "Close"
+    },
+    "add": {
+      "button": "Add",
+      "title": "Add to the list",
+      "search": "Search movies and series",
+      "hint": "Type at least two letters to search TMDB.",
+      "searching": "Searching…",
+      "noResults": "Nothing found. Check the spelling or add it by hand.",
+      "inList": "In the list",
+      "manual": "Add by hand",
+      "back": "Back to search",
+      "credit": "Search results come from TMDB.",
+      "newTitle": "New entry",
+      "submit": "Add"
+    },
+    "labels": {
+      "menu": "Labels",
+      "title": "Labels",
+      "text": "The list's own tags, seen only by its members.",
+      "empty": "No labels yet.",
+      "name": "Name",
+      "color": "Colour",
+      "colors": {
+        "gray": "Grey",
+        "red": "Red",
+        "orange": "Orange",
+        "yellow": "Yellow",
+        "green": "Green",
+        "teal": "Teal",
+        "blue": "Blue",
+        "purple": "Purple",
+        "pink": "Pink"
+      },
+      "new": "New label",
+      "add": "Add label",
+      "edit": "Edit “{{name}}”",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete “{{name}}”",
+      "deleteTitle": "Delete the label “{{name}}”?",
+      "deleteText": "The label is removed from every entry; the entries stay.",
+      "deleteConfirm": "Delete"
     }
   },
   "common": {

@@ -1,3 +1,4 @@
+import { Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { errorMessage } from '@/i18n/errors'
 import { EntryCard } from './EntryCard'
 import { EntryFiltersBar } from './EntryFiltersBar'
+import { AddEntryDialog } from './AddEntryDialog'
 import { EntrySheet } from './EntrySheet'
 import {
   listParams,
@@ -33,6 +35,7 @@ export function EntryList({ watchlist }: { watchlist: WatchlistResponse }) {
   )
   const entries = useEntries(listParams(watchlist.id, filters))
   const [opened, setOpened] = useState<TitleResponse | null>(null)
+  const [adding, setAdding] = useState(false)
   const small = watchlist.member_count <= MAX_MEMBERS_ON_CARD
   const members = useListWatchlistMembers(
     watchlist.id,
@@ -45,7 +48,7 @@ export function EntryList({ watchlist }: { watchlist: WatchlistResponse }) {
   const total = entries.data?.pages.at(-1)?.total ?? 0
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16 md:pb-20">
       <EntryFiltersBar
         watchlist={watchlist}
         filters={filters}
@@ -98,6 +101,21 @@ export function EntryList({ watchlist }: { watchlist: WatchlistResponse }) {
         </>
       )}
       <EntrySheet entry={opened} onClose={() => setOpened(null)} />
+      {/* Above the bottom tabs on phones, in the corner on wider screens. */}
+      <Button
+        type="button"
+        size="lg"
+        onClick={() => setAdding(true)}
+        className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 h-12 rounded-full px-5 shadow-lg md:right-8 md:bottom-8"
+      >
+        <Plus className="size-5" />
+        {t('entries.add.button')}
+      </Button>
+      <AddEntryDialog
+        watchlistId={watchlist.id}
+        open={adding}
+        onOpenChange={setAdding}
+      />
     </div>
   )
 }
