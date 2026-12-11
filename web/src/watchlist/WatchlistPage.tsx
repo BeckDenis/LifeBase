@@ -1,4 +1,4 @@
-import { ChevronLeft, MoreHorizontal } from 'lucide-react'
+import { ChevronLeft, MoreHorizontal, Users } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -10,15 +10,6 @@ import {
   type WatchlistResponse,
 } from '@/api/generated'
 import { useCurrentUser } from '@/auth/session'
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -29,10 +20,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { errorMessage } from '@/i18n/errors'
 import { useWatchlistCache } from './cache'
+import { ConfirmDialog } from './ConfirmDialog'
 import { WATCHLISTS_PAGE } from './limits'
+import { MembersDialog } from './MembersDialog'
 import { WatchlistNameDialog } from './WatchlistNameDialog'
 
-type OpenDialog = 'create' | 'rename' | 'delete' | 'leave' | null
+type OpenDialog = 'create' | 'rename' | 'delete' | 'leave' | 'people' | null
 
 /** One watchlist: its name, summary and actions; the entries come in the next step. */
 export function WatchlistPage() {
@@ -83,47 +76,60 @@ export function WatchlistPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {t('watchlist.summary', { total: counts.total, done: counts.done })}
-            {' · '}
-            {t('watchlist.members', { count: watchlist.member_count })}
           </p>
         </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('watchlist.actions')}
-            >
-              <MoreHorizontal className="size-5" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDialog('create')}>
-              {t('watchlist.create')}
-            </DropdownMenuItem>
-            {isOwner ? (
-              <DropdownMenuItem onSelect={() => setDialog('rename')}>
-                {t('watchlist.rename')}
-              </DropdownMenuItem>
-            ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => setDialog('leave')}>
-              {t('watchlist.leave')}
-            </DropdownMenuItem>
-            {isOwner ? (
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => setDialog('delete')}
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDialog('people')}
+          >
+            <Users />
+            {t('watchlist.members', { count: watchlist.member_count })}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t('watchlist.actions')}
               >
-                {t('watchlist.delete')}
+                <MoreHorizontal className="size-5" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setDialog('create')}>
+                {t('watchlist.create')}
               </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {isOwner ? (
+                <DropdownMenuItem onSelect={() => setDialog('rename')}>
+                  {t('watchlist.rename')}
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setDialog('leave')}>
+                {t('watchlist.leave')}
+              </DropdownMenuItem>
+              {isOwner ? (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setDialog('delete')}
+                >
+                  {t('watchlist.delete')}
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
       <p className="text-muted-foreground">
         {t('watchlist.entriesComingSoon')}
       </p>
+      <MembersDialog
+        open={dialog === 'people'}
+        onOpenChange={close}
+        watchlist={watchlist}
+      />
       <WatchlistNameDialog open={dialog === 'create'} onOpenChange={close} />
       <WatchlistNameDialog
         open={dialog === 'rename'}
@@ -202,49 +208,5 @@ function LeaveDialog({ open, onOpenChange, watchlist }: DialogProps) {
         leave.mutate({ watchlistId: watchlist.id, userId: user.id })
       }
     />
-  )
-}
-
-function ConfirmDialog({
-  open,
-  onOpenChange,
-  title,
-  text,
-  confirm,
-  pending,
-  error,
-  onConfirm,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  title: string
-  text: string
-  confirm: string
-  pending: boolean
-  error: unknown
-  onConfirm: () => void
-}) {
-  const { t } = useTranslation()
-  return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{text}</AlertDialogDescription>
-        </AlertDialogHeader>
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">
-            {errorMessage(t, error)}
-          </p>
-        ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-          {/* Not AlertDialogAction: that closes the dialog before the request ends. */}
-          <Button variant="destructive" disabled={pending} onClick={onConfirm}>
-            {confirm}
-          </Button>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   )
 }

@@ -73,9 +73,7 @@ describe('the watchlist section', () => {
     expect(
       await screen.findByRole('heading', { name: 'Movie night' }),
     ).toBeInTheDocument()
-    expect(
-      screen.getByText('Total: 3 · watched: 1 · 2 people'),
-    ).toBeInTheDocument()
+    expect(screen.getByText('Total: 3 · watched: 1')).toBeInTheDocument()
     expect(screen.queryByText('All watchlists')).not.toBeInTheDocument()
   })
 
