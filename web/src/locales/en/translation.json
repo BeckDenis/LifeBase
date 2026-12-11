@@ -146,6 +146,30 @@
       "noRating": "no rating",
       "ratingOf": "{{name}}: {{rating}}",
       "progress": "S{{season}} · E{{episode}}"
+    },
+    "sheet": {
+      "status": "Status",
+      "watchedOn": "Watched on",
+      "season": "Season",
+      "episode": "Episode",
+      "myRating": "My rating",
+      "clearRating": "Clear",
+      "rate": "Rating {{rating}}",
+      "labels": "Labels",
+      "note": "Note",
+      "details": "Name, type and genres",
+      "name": "Name",
+      "kind": "Type",
+      "year": "Year",
+      "genres": "Genres",
+      "tmdbYear": "Taken from TMDB",
+      "everyone": "Everyone's ratings",
+      "poster": "Poster: {{title}}",
+      "delete": "Delete",
+      "deleteTitle": "Delete “{{title}}”?",
+      "deleteText": "The entry and everyone's ratings of it are deleted for all members. This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "close": "Close"
     }
   },
   "common": {

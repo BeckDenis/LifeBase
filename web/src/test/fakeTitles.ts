@@ -1,7 +1,9 @@
 import type {
   GenreResponse,
   LabelResponse,
+  RatingResponse,
   TitleResponse,
+  TitleUpdate,
 } from '@/api/generated'
 import { json, type FakeRoutes } from './fakeApi'
 
@@ -88,9 +90,71 @@ export function demoLabel(
 export function fakeTitles(
   titles: TitleResponse[],
   labels: LabelResponse[],
+  ratings: Record<string, RatingResponse[]> = {},
 ): FakeRoutes {
-  return ({ path }) => {
+  const entry = (
+    id: string,
+    part: string | undefined,
+    method: string,
+    body: unknown,
+  ): Response => {
+    const index = titles.findIndex((title) => title.id === id)
+    if (index < 0) {
+      return json(404, { error: { code: 'title_not_found' } })
+    }
+    const title = titles[index]
+    if (part === 'ratings') {
+      const items = ratings[id] ?? []
+      return json(200, { total: items.length, limit: 100, offset: 0, items })
+    }
+    if (part === 'rating') {
+      const rating =
+        method === 'PUT'
+          ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the page sends a RatingSet
+            (body as { rating: number }).rating
+          : null
+      titles[index] = { ...title, my_rating: rating }
+      return method === 'PUT'
+        ? json(200, titles[index])
+        : new Response(null, { status: 204 })
+    }
+    if (method === 'DELETE') {
+      titles.splice(index, 1)
+      return new Response(null, { status: 204 })
+    }
+    if (method === 'PATCH') {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- test double: the page sends a TitleUpdate
+      const { genre_ids, label_ids, ...changes } = body as TitleUpdate
+      titles[index] = {
+        ...title,
+        ...Object.fromEntries(
+          Object.entries(changes).filter(([, value]) => value !== undefined),
+        ),
+        ...(genre_ids
+          ? {
+              genres: DEMO_GENRES.filter((genre) =>
+                genre_ids.includes(genre.id),
+              ),
+            }
+          : {}),
+        ...(label_ids
+          ? {
+              labels: labels.filter((label) => label_ids.includes(label.id)),
+            }
+          : {}),
+      }
+      return json(200, titles[index])
+    }
+    return json(200, title)
+  }
+  return ({ method, path, body }) => {
     const url = new URL(path, 'http://site')
+    const one = /^\/api\/v1\/titles\/([^/]+)(?:\/(rating|ratings))?$/.exec(
+      url.pathname,
+    )
+    if (one) {
+      return entry(one[1], one[2], method, body)
+    }
     if (url.pathname === '/api/v1/genres') {
       return json(200, DEMO_GENRES)
     }

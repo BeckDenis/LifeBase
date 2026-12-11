@@ -38,3 +38,15 @@ export function useRefreshWatchlists() {
         queryKey[0].startsWith('/api/v1/watchlists'),
     })
 }
+
+/** Refetches entries and watchlists (their status counts) after an entry changed. */
+export function useRefreshEntries() {
+  const queryClient = useQueryClient()
+  return () =>
+    queryClient.invalidateQueries({
+      predicate: ({ queryKey }) =>
+        typeof queryKey[0] === 'string' &&
+        (queryKey[0].startsWith('/api/v1/titles') ||
+          queryKey[0].startsWith('/api/v1/watchlists')),
+    })
+}

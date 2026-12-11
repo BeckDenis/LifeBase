@@ -152,6 +152,30 @@
       "noRating": "нет оценки",
       "ratingOf": "{{name}}: {{rating}}",
       "progress": "С{{season}} · Э{{episode}}"
+    },
+    "sheet": {
+      "status": "Статус",
+      "watchedOn": "Дата просмотра",
+      "season": "Сезон",
+      "episode": "Серия",
+      "myRating": "Моя оценка",
+      "clearRating": "Сбросить",
+      "rate": "Оценка {{rating}}",
+      "labels": "Метки",
+      "note": "Заметка",
+      "details": "Название, тип и жанры",
+      "name": "Название",
+      "kind": "Тип",
+      "year": "Год",
+      "genres": "Жанры",
+      "tmdbYear": "Берётся из TMDB",
+      "everyone": "Оценки участников",
+      "poster": "Постер: {{title}}",
+      "delete": "Удалить",
+      "deleteTitle": "Удалить «{{title}}»?",
+      "deleteText": "Запись и оценки всех участников удалятся у всех. Это нельзя отменить.",
+      "deleteConfirm": "Удалить",
+      "close": "Закрыть"
     }
   },
   "common": {
