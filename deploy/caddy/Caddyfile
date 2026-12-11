@@ -19,9 +19,10 @@
 
 	header {
 		Strict-Transport-Security "max-age={$CADDY_HSTS_MAX_AGE:31536000}"
-		# Only our own scripts, styles and pictures; no framing by other sites.
+		# Only our own scripts, styles and pictures, plus posters from TMDB's image server;
+		# no framing by other sites.
 		# 'unsafe-inline' for styles only: UI components set inline style attributes.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://image.tmdb.org; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		X-Content-Type-Options "nosniff"
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"

@@ -45,6 +45,13 @@ sudo systemctl enable --now lifebase-purge.timer
 systemctl list-timers lifebase-purge.timer
 ```
 
+`deploy/server/lifebase-tmdb.service` and `lifebase-tmdb.timer` (also to `/etc/systemd/system/`) run `scripts/refresh_tmdb.py` inside the backend container every day at 22:00 UTC. The TMDB API terms forbid keeping TMDB data for longer than 6 months; the job fetches again the TMDB data of entries not refreshed for `TMDB_REFRESH_AFTER_DAYS` (120) days, up to `TMDB_REFRESH_BATCH` (1000) TMDB titles per run. It needs `TMDB_API_TOKEN` in the server's `.env` and fails (and alerts) without it or when TMDB cannot be reached; the next run continues where it stopped.
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now lifebase-tmdb.timer
+systemctl list-timers lifebase-tmdb.timer
+```
+
 ## 3. Backups
 
 Every day at 20:30 UTC `lifebase-backup` (`deploy/server/`, installed to `/usr/local/bin/`, run by `lifebase-backup.timer`) saves:
@@ -70,17 +77,18 @@ sudo systemctl enable --now lifebase-backup.timer
 
 ## 4. Monitoring
 
-[Healthchecks.io](https://healthchecks.io/) (free plan) watches three "heartbeats" and alerts in Telegram (and by email) when one is late or reports a failure:
+[Healthchecks.io](https://healthchecks.io/) (free plan) watches four "heartbeats" and alerts in Telegram (and by email) when one is late or reports a failure:
 
 | Check | Sent by | Expected | Alert after |
 |---|---|---|---|
 | Site | `lifebase-sitecheck.timer`, every 5 minutes: `lifebase-sitecheck` requests `/api/v1/health` through the public address, so DNS, the certificate, the shared Caddy, LifeBase's Caddy, the backend and the database are all checked | every 5 minutes | 10 minutes without a report |
 | Backup | `lifebase-backup.service` | daily | 2 hours late, or at once on failure |
 | Account purge | `lifebase-purge.service` | daily | 2 hours late, or at once on failure |
+| TMDB refresh | `lifebase-tmdb.service` | daily | 2 hours late, or at once on failure |
 
 Each job reports through `lifebase-ping`, set as `ExecStopPost=` in its systemd unit: it runs after success and after failure and sends `/fail` when systemd's `SERVICE_RESULT` is not `success`. If the server itself is down, no reports arrive and the missing heartbeat raises the alert; that is why the watcher is outside. A case it does not catch: the server is up and can reach out, but incoming traffic is blocked.
 
-The ping URLs live in `/etc/lifebase/monitoring.env` (`SITE_URL`, `HC_SITE_URL`, `HC_BACKUP_URL`, `HC_PURGE_URL`; root and the `ubuntu` group only), never in the repository. An empty URL disables that report.
+The ping URLs live in `/etc/lifebase/monitoring.env` (`SITE_URL`, `HC_SITE_URL`, `HC_BACKUP_URL`, `HC_PURGE_URL`, `HC_TMDB_URL`; root and the `ubuntu` group only), never in the repository. An empty URL disables that report.
 
 **Logs.** Container logs are capped in `docker-compose.yml` (3 files of 10 MB per container); the system journal is capped by the server setup (infra repository). Read them with `docker compose ... logs` in `~/lifebase` and `journalctl -u lifebase-backup` (or another unit).
 
