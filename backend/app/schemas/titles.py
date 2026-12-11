@@ -46,7 +46,11 @@ class TitleResponse(BaseModel):
 
     id: uuid.UUID
     watchlist_id: uuid.UUID
-    title: str
+    title: str = Field(
+        description="In the signed-in member's language for TMDB entries; a name edited by "
+        "hand is the same for everyone."
+    )
+    title_edited: bool = Field(description="Someone renamed the entry by hand.")
     original_title: str | None
     kind: TitleKind
     year: int | None
@@ -74,7 +78,8 @@ class TitleResponse(BaseModel):
         return cls(
             id=title.id,
             watchlist_id=title.watchlist_id,
-            title=title.title,
+            title=view.name,
+            title_edited=title.title_edited,
             original_title=title.original_title,
             kind=title.kind,
             year=title.year,
@@ -135,7 +140,9 @@ class TitleCreate(_TitleFields):
 
 class TitleUpdate(_TitleFields):
     """Only the fields given change; send null to clear an optional field. The TMDB link
-    and the watchlist do not change."""
+    and the watchlist do not change. A TMDB entry takes its original name, year and
+    poster from TMDB (changing them answers tmdb_field_not_editable); renaming it shows
+    the new name to everyone instead of TMDB's names."""
 
     title: TitleText | None = None
     kind: TitleKind | None = None

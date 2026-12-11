@@ -11,12 +11,13 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import UnaryExpression
 
 from app.models import (
     Genre,
+    Locale,
     Title,
     TitleGenre,
     TitleKind,
@@ -42,6 +43,14 @@ class GenreNotFoundError(Exception):
     """A genre ID that is not in the fixed genre list."""
 
 
+class TmdbFieldError(Exception):
+    """A field that a TMDB-linked entry takes from TMDB (original name, year, poster)."""
+
+
+# Fields a TMDB-linked entry takes from TMDB and refreshes; users cannot change them.
+TMDB_FIELDS = frozenset({"original_title", "year", "poster_path"})
+
+
 class TitleSort(StrEnum):
     NEWEST = "newest"
     OLDEST = "oldest"
@@ -59,7 +68,7 @@ class TitleFilters:
     kinds: Sequence[TitleKind] = field(default_factory=tuple)
     genre_id: uuid.UUID | None = None
     label_id: uuid.UUID | None = None
-    # Part of the title or the original title, in any letter case.
+    # Part of the name in any language or the original name, in any letter case.
     query: str | None = None
     # Only entries this user has not rated (the quick rating screen).
     not_rated_by: uuid.UUID | None = None
@@ -68,9 +77,11 @@ class TitleFilters:
 
 @dataclass(frozen=True)
 class TitleView:
-    """An entry with its ratings as one member sees them."""
+    """An entry with its name and ratings as one member sees them."""
 
     title: Title
+    # The name in the member's language (see shown_title).
+    name: str
     my_rating: int | None
     average_rating: float | None
     rating_count: int
@@ -85,26 +96,42 @@ def _average_rating() -> Any:
     )
 
 
+def shown_title(title: Title, locale: Locale) -> str:
+    """The name a member sees: TMDB's in their language, else English, else the entry's
+    own. A name edited by hand has no TMDB names, so everyone sees the edit."""
+    if locale == Locale.RU:
+        return title.title_ru or title.title_en or title.title
+    return title.title_en or title.title
+
+
+def _shown_title_sql(locale: Locale) -> ColumnElement[str]:
+    """shown_title as SQL, lowercased for sorting."""
+    if locale == Locale.RU:
+        return func.lower(func.coalesce(Title.title_ru, Title.title_en, Title.title))
+    return func.lower(func.coalesce(Title.title_en, Title.title))
+
+
 def _today() -> date:
     return datetime.now(UTC).date()
 
 
-def _order(sort: TitleSort) -> list[UnaryExpression[Any] | ColumnElement[Any]]:
+def _order(sort: TitleSort, locale: Locale) -> list[UnaryExpression[Any] | ColumnElement[Any]]:
+    name = _shown_title_sql(locale)
     match sort:
         case TitleSort.NEWEST:
             order: list[Any] = [Title.created_at.desc()]
         case TitleSort.OLDEST:
             order = [Title.created_at.asc()]
         case TitleSort.TITLE:
-            order = [func.lower(Title.title).asc()]
+            order = [name.asc()]
         case TitleSort.YEAR_NEWEST:
-            order = [Title.year.desc().nulls_last(), func.lower(Title.title)]
+            order = [Title.year.desc().nulls_last(), name]
         case TitleSort.YEAR_OLDEST:
-            order = [Title.year.asc().nulls_last(), func.lower(Title.title)]
+            order = [Title.year.asc().nulls_last(), name]
         case TitleSort.WATCHED_RECENTLY:
             order = [Title.watched_on.desc().nulls_last(), Title.created_at.desc()]
         case TitleSort.TOP_RATED:
-            order = [_average_rating().desc().nulls_last(), func.lower(Title.title)]
+            order = [_average_rating().desc().nulls_last(), name]
     # A stable order, so pages do not overlap.
     return [*order, Title.id]
 
@@ -114,7 +141,7 @@ def list_titles(
     watchlist_id: uuid.UUID,
     filters: TitleFilters,
     *,
-    viewer_id: uuid.UUID,
+    viewer: User,
     limit: int,
     offset: int,
 ) -> tuple[list[TitleView], int]:
@@ -141,22 +168,31 @@ def list_titles(
     if filters.query:
         needle = filters.query.lower()
         conditions.append(
-            func.lower(Title.title).contains(needle, autoescape=True)
-            | func.lower(func.coalesce(Title.original_title, "")).contains(needle, autoescape=True)
+            or_(
+                *(
+                    func.lower(func.coalesce(column, "")).contains(needle, autoescape=True)
+                    for column in (
+                        Title.title,
+                        Title.title_en,
+                        Title.title_ru,
+                        Title.original_title,
+                    )
+                )
+            )
         )
     titles = session.scalars(
         select(Title)
         .where(*conditions)
         .options(selectinload(Title.genres), selectinload(Title.labels))
-        .order_by(*_order(filters.sort))
+        .order_by(*_order(filters.sort, viewer.locale))
         .limit(limit)
         .offset(offset)
     ).all()
     total = session.scalar(select(func.count()).select_from(Title).where(*conditions)) or 0
-    return views_of(session, titles, viewer_id), total
+    return views_of(session, titles, viewer), total
 
 
-def views_of(session: Session, titles: Sequence[Title], viewer_id: uuid.UUID) -> list[TitleView]:
+def views_of(session: Session, titles: Sequence[Title], viewer: User) -> list[TitleView]:
     """Ratings for a page of entries in two queries: averages and the viewer's own."""
     ids = [title.id for title in titles]
     if not ids:
@@ -173,19 +209,21 @@ def views_of(session: Session, titles: Sequence[Title], viewer_id: uuid.UUID) ->
         title_id: rating
         for title_id, rating in session.execute(
             select(TitleRating.title_id, TitleRating.rating).where(
-                TitleRating.title_id.in_(ids), TitleRating.user_id == viewer_id
+                TitleRating.title_id.in_(ids), TitleRating.user_id == viewer.id
             )
         )
     }
     views = []
     for title in titles:
         average, count = stats.get(title.id, (None, 0))
-        views.append(TitleView(title, mine.get(title.id), average, count))
+        views.append(
+            TitleView(title, shown_title(title, viewer.locale), mine.get(title.id), average, count)
+        )
     return views
 
 
-def view_of(session: Session, title: Title, viewer_id: uuid.UUID) -> TitleView:
-    return views_of(session, [title], viewer_id)[0]
+def view_of(session: Session, title: Title, viewer: User) -> TitleView:
+    return views_of(session, [title], viewer)[0]
 
 
 def set_rating(session: Session, title: Title, user_id: uuid.UUID, rating: int) -> None:
@@ -297,9 +335,16 @@ def update_title(
     *,
     today: date | None = None,
 ) -> Title:
-    """Apply the given changes; fields not given stay as they are."""
+    """Apply the given changes; fields not given stay as they are. Renaming an entry
+    replaces its TMDB names for everyone."""
+    if title.tmdb_id is not None and TMDB_FIELDS & changes.keys():
+        raise TmdbFieldError
     for name, value in changes.items():
         setattr(title, name, value)
+    if "title" in changes:
+        title.title_edited = True
+        title.title_en = None
+        title.title_ru = None
     if genre_ids is not None:
         title.genres = _genres(session, genre_ids)
     if label_ids is not None:

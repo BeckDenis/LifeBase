@@ -120,6 +120,7 @@ export const ErrorCode = {
   label_already_exists: 'label_already_exists',
   label_limit_reached: 'label_limit_reached',
   media_search_unavailable: 'media_search_unavailable',
+  tmdb_field_not_editable: 'tmdb_field_not_editable',
 } as const
 
 /**
@@ -476,7 +477,10 @@ export interface TitleCreate {
 export interface TitleResponse {
   id: string
   watchlist_id: string
+  /** In the signed-in member's language for TMDB entries; a name edited by hand is the same for everyone. */
   title: string
+  /** Someone renamed the entry by hand. */
+  title_edited: boolean
   original_title: string | null
   kind: TitleKind
   year: number | null
@@ -523,7 +527,9 @@ export const TitleSort = {
 
 /**
  * Only the fields given change; send null to clear an optional field. The TMDB link
- * and the watchlist do not change.
+ * and the watchlist do not change. A TMDB entry takes its original name, year and
+ * poster from TMDB (changing them answers tmdb_field_not_editable); renaming it shows
+ * the new name to everyone instead of TMDB's names.
  */
 export interface TitleUpdate {
   original_title?: string | null
@@ -4610,7 +4616,9 @@ export const getCreateTitleUrl = () => {
 
 /**
  * Add an entry to a watchlist (any member). Watched entries get today's date unless
- * `watched_on` is given.
+ * `watched_on` is given. For a TMDB title the server fetches its names in English and
+ * Russian, original name, year and poster from TMDB; if TMDB cannot be reached, the
+ * values sent are kept until the next TMDB refresh.
  * @summary Create Watchlist Title
  */
 export const createTitle = async (
@@ -4677,7 +4685,9 @@ export type CreateTitleMutationVariables = { data: TitleCreate }
 
 /**
  * Add an entry to a watchlist (any member). Watched entries get today's date unless
- * `watched_on` is given.
+ * `watched_on` is given. For a TMDB title the server fetches its names in English and
+ * Russian, original name, year and poster from TMDB; if TMDB cannot be reached, the
+ * values sent are kept until the next TMDB refresh.
  * @summary Create Watchlist Title
  */
 export const useCreateTitle = <

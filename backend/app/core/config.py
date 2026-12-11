@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     # TMDB API Read Access Token (themoviedb.org -> Settings -> API). Without it the
     # title search answers media_search_unavailable; everything else works.
     tmdb_api_token: SecretStr | None = None
+    # Entries' TMDB data is fetched again after this many days. The TMDB API terms forbid
+    # keeping it longer than 6 months, so the maximum leaves a margin for missed runs.
+    tmdb_refresh_after_days: int = Field(default=120, ge=1, le=170)
+    # TMDB titles refreshed per run of scripts/refresh_tmdb.py (one request each).
+    tmdb_refresh_batch: int = Field(default=1000, ge=1, le=20000)
     # Days between a user's request to delete their account and the deletion itself;
     # until then they can cancel it by signing in again.
     account_deletion_grace_days: int = Field(default=30, ge=1, le=365)
