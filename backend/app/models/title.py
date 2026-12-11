@@ -34,6 +34,20 @@ class TitleStatus(StrEnum):
     DONE = "done"
 
 
+class LabelColor(StrEnum):
+    """Palette codes for labels; clients draw each in their own theme."""
+
+    GRAY = "gray"
+    RED = "red"
+    ORANGE = "orange"
+    YELLOW = "yellow"
+    GREEN = "green"
+    TEAL = "teal"
+    BLUE = "blue"
+    PURPLE = "purple"
+    PINK = "pink"
+
+
 class TmdbMediaType(StrEnum):
     # TMDB numbers movies and TV shows separately: an ID means nothing without its type.
     MOVIE = "movie"
@@ -121,7 +135,8 @@ class WatchlistLabel(UUIDPrimaryKey, Timestamps, Base):
 
     watchlist_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("watchlists.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(LABEL_NAME_MAX_LENGTH))
-    # Code of a colour from the clients' palette, e.g. "blue"; clients draw it.
+    # A LabelColor code, e.g. "blue". Plain text (checked by the API), so the palette
+    # can grow without a migration.
     color: Mapped[str] = mapped_column(String(20))
 
 

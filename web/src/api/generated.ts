@@ -116,6 +116,9 @@ export const ErrorCode = {
   title_already_in_watchlist: 'title_already_in_watchlist',
   title_limit_reached: 'title_limit_reached',
   genre_not_found: 'genre_not_found',
+  label_not_found: 'label_not_found',
+  label_already_exists: 'label_already_exists',
+  label_limit_reached: 'label_limit_reached',
 } as const
 
 /**
@@ -189,6 +192,63 @@ export interface InvitePreview {
   expires_at: string
   /** The signed-in user is already in the watchlist. */
   already_member: boolean
+}
+
+/**
+ * Palette codes for labels; clients draw each in their own theme.
+ */
+export type LabelColor = (typeof LabelColor)[keyof typeof LabelColor]
+
+export const LabelColor = {
+  gray: 'gray',
+  red: 'red',
+  orange: 'orange',
+  yellow: 'yellow',
+  green: 'green',
+  teal: 'teal',
+  blue: 'blue',
+  purple: 'purple',
+  pink: 'pink',
+} as const
+
+/**
+ * A label as shown on an entry.
+ */
+export interface LabelBrief {
+  id: string
+  name: string
+  color: LabelColor
+}
+
+export interface LabelCreate {
+  /**
+   * @minLength 1
+   * @maxLength 50
+   */
+  name: string
+  color?: LabelColor
+}
+
+export interface LabelResponse {
+  id: string
+  watchlist_id: string
+  name: string
+  color: LabelColor
+  created_at: string
+  updated_at: string
+}
+
+export interface LabelPage {
+  /** How many items there are in all pages together. */
+  total: number
+  limit: number
+  offset: number
+  items: LabelResponse[]
+}
+
+export interface LabelUpdate {
+  name?: string | null
+  color?: LabelColor | null
 }
 
 export type Locale = (typeof Locale)[keyof typeof Locale]
@@ -272,6 +332,35 @@ export interface ProfileUpdate {
 }
 
 /**
+ * One member's rating, with who gave it. Never the email.
+ */
+export interface RatingResponse {
+  user_id: string
+  display_name: string
+  username: string
+  default_avatar: DefaultAvatar | null
+  avatar_url: string | null
+  rating: number
+  updated_at: string
+}
+
+export interface RatingPage {
+  /** How many items there are in all pages together. */
+  total: number
+  limit: number
+  offset: number
+  items: RatingResponse[]
+}
+
+export interface RatingSet {
+  /**
+   * @minimum 1
+   * @maximum 10
+   */
+  rating: number
+}
+
+/**
  * Mobile apps send the refresh token in the body; the website uses its cookie.
  */
 export interface RefreshRequest {
@@ -348,11 +437,13 @@ export interface TitleCreate {
   poster_path?: string | null
   /** @maxItems 30 */
   genre_ids?: string[]
+  /** @maxItems 50 */
+  label_ids?: string[]
 }
 
 /**
  * An entry as the watchlist's members see it. Status, note, watch date and series
- * progress are shared by all members.
+ * progress are shared by all members; ratings are per member.
  */
 export interface TitleResponse {
   id: string
@@ -371,6 +462,13 @@ export interface TitleResponse {
   season: number | null
   episode: number | null
   genres: GenreResponse[]
+  labels: LabelBrief[]
+  /** The signed-in member's rating, 1-10. */
+  my_rating: number | null
+  /** Average of the members' ratings. */
+  average_rating: number | null
+  /** How many members rated the entry. */
+  rating_count: number
   created_at: string
   updated_at: string
 }
@@ -392,6 +490,7 @@ export const TitleSort = {
   year_newest: 'year_newest',
   year_oldest: 'year_oldest',
   watched_recently: 'watched_recently',
+  top_rated: 'top_rated',
 } as const
 
 /**
@@ -411,6 +510,7 @@ export interface TitleUpdate {
   status?: TitleStatus | null
   poster_path?: string | null
   genre_ids?: string[] | null
+  label_ids?: string[] | null
 }
 
 /**
@@ -552,9 +652,40 @@ export type ListTitlesParams = {
   /** Any of these kinds. */
   kind?: TitleKind[] | null
   genre_id?: string | null
+  label_id?: string | null
+  /** Only entries the signed-in member has not rated. */
+  not_rated_by_me?: boolean
   /** Part of the title or original title, any case. */
   q?: string | null
   sort?: TitleSort
+  /**
+   * How many items to return.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number
+  /**
+   * How many items to skip.
+   * @minimum 0
+   */
+  offset?: number
+}
+
+export type ListTitleRatingsParams = {
+  /**
+   * How many items to return.
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number
+  /**
+   * How many items to skip.
+   * @minimum 0
+   */
+  offset?: number
+}
+
+export type ListWatchlistLabelsParams = {
   /**
    * How many items to return.
    * @minimum 1
@@ -4872,4 +5003,918 @@ export const useDeleteTitle = <
   TContext
 > => {
   return useMutation(getDeleteTitleMutationOptions(options), queryClient)
+}
+
+export const getRateTitleUrl = (titleId: string) => {
+  return `/api/v1/titles/${titleId}/rating`
+}
+
+/**
+ * Set your own rating of an entry, 1 to 10; returns the entry with the new average.
+ * @summary Rate Title
+ */
+export const rateTitle = async (
+  titleId: string,
+  ratingSet: RatingSet,
+  options?: Parameters<typeof http>[1],
+): Promise<TitleResponse> => {
+  return http<TitleResponse>(getRateTitleUrl(titleId), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(ratingSet),
+  })
+}
+
+export const getRateTitleMutationKey = () => ['rateTitle'] as const
+
+export const getRateTitleMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rateTitle>>,
+    TError,
+    RateTitleMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rateTitle>>,
+  TError,
+  RateTitleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRateTitleMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rateTitle>>,
+    RateTitleMutationVariables
+  > = (props) => {
+    const { titleId, data } = props ?? {}
+
+    return rateTitle(titleId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RateTitleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rateTitle>>
+>
+export type RateTitleMutationBody = RatingSet
+export type RateTitleMutationError = ErrorType<ErrorResponse>
+export type RateTitleMutationVariables = { titleId: string; data: RatingSet }
+
+/**
+ * Set your own rating of an entry, 1 to 10; returns the entry with the new average.
+ * @summary Rate Title
+ */
+export const useRateTitle = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof rateTitle>>,
+      TError,
+      RateTitleMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof rateTitle>>,
+  TError,
+  RateTitleMutationVariables,
+  TContext
+> => {
+  return useMutation(getRateTitleMutationOptions(options), queryClient)
+}
+
+export const getRemoveTitleRatingUrl = (titleId: string) => {
+  return `/api/v1/titles/${titleId}/rating`
+}
+
+/**
+ * Remove your own rating; nothing happens if there is none.
+ * @summary Remove Title Rating
+ */
+export const removeTitleRating = async (
+  titleId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<void> => {
+  return http<void>(getRemoveTitleRatingUrl(titleId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getRemoveTitleRatingMutationKey = () =>
+  ['removeTitleRating'] as const
+
+export const getRemoveTitleRatingMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeTitleRating>>,
+    TError,
+    RemoveTitleRatingMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeTitleRating>>,
+  TError,
+  RemoveTitleRatingMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRemoveTitleRatingMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeTitleRating>>,
+    RemoveTitleRatingMutationVariables
+  > = (props) => {
+    const { titleId } = props ?? {}
+
+    return removeTitleRating(titleId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type RemoveTitleRatingMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeTitleRating>>
+>
+
+export type RemoveTitleRatingMutationError = ErrorType<ErrorResponse>
+export type RemoveTitleRatingMutationVariables = { titleId: string }
+
+/**
+ * Remove your own rating; nothing happens if there is none.
+ * @summary Remove Title Rating
+ */
+export const useRemoveTitleRating = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof removeTitleRating>>,
+      TError,
+      RemoveTitleRatingMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof removeTitleRating>>,
+  TError,
+  RemoveTitleRatingMutationVariables,
+  TContext
+> => {
+  return useMutation(getRemoveTitleRatingMutationOptions(options), queryClient)
+}
+
+export const getListTitleRatingsUrl = (
+  titleId: string,
+  params?: ListTitleRatingsParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/titles/${titleId}/ratings?${stringifiedParams}`
+    : `/api/v1/titles/${titleId}/ratings`
+}
+
+/**
+ * Every member's rating of the entry, latest first: name, nickname, avatar, rating.
+ * @summary List Title Ratings
+ */
+export const listTitleRatings = async (
+  titleId: string,
+  params?: ListTitleRatingsParams,
+  options?: Parameters<typeof http>[1],
+): Promise<RatingPage> => {
+  return http<RatingPage>(getListTitleRatingsUrl(titleId, params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListTitleRatingsQueryKey = (
+  titleId: string,
+  params?: ListTitleRatingsParams,
+) => {
+  return [
+    `/api/v1/titles/${titleId}/ratings`,
+    ...(params ? [params] : []),
+  ] as const
+}
+
+export const getListTitleRatingsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listTitleRatings>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  params?: ListTitleRatingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listTitleRatings>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListTitleRatingsQueryKey(titleId, params)
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listTitleRatings>>
+  > = ({ signal }) =>
+    listTitleRatings(titleId, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: titleId !== null && titleId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listTitleRatings>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListTitleRatingsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listTitleRatings>>
+>
+export type ListTitleRatingsQueryError = ErrorType<ErrorResponse>
+
+/**
+ * Every member's rating of the entry, latest first: name, nickname, avatar, rating.
+ * @summary List Title Ratings
+ */
+export function useListTitleRatings<
+  TData = Awaited<ReturnType<typeof listTitleRatings>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  params: undefined | ListTitleRatingsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listTitleRatings>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTitleRatings>>,
+          TError,
+          Awaited<ReturnType<typeof listTitleRatings>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Every member's rating of the entry, latest first: name, nickname, avatar, rating.
+ * @summary List Title Ratings
+ */
+export function useListTitleRatings<
+  TData = Awaited<ReturnType<typeof listTitleRatings>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  params?: ListTitleRatingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listTitleRatings>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listTitleRatings>>,
+          TError,
+          Awaited<ReturnType<typeof listTitleRatings>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Every member's rating of the entry, latest first: name, nickname, avatar, rating.
+ * @summary List Title Ratings
+ */
+export function useListTitleRatings<
+  TData = Awaited<ReturnType<typeof listTitleRatings>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  params?: ListTitleRatingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listTitleRatings>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * Every member's rating of the entry, latest first: name, nickname, avatar, rating.
+ * @summary List Title Ratings
+ */
+export function useListTitleRatings<
+  TData = Awaited<ReturnType<typeof listTitleRatings>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  titleId: string,
+  params?: ListTitleRatingsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listTitleRatings>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getListTitleRatingsQueryOptions(titleId, params, options)
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getListWatchlistLabelsUrl = (
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+) => {
+  const normalizedParams = new URLSearchParams()
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  })
+
+  const stringifiedParams = normalizedParams.toString()
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/watchlists/${watchlistId}/labels?${stringifiedParams}`
+    : `/api/v1/watchlists/${watchlistId}/labels`
+}
+
+/**
+ * The watchlist's labels in alphabetical order.
+ * @summary List Watchlist Labels
+ */
+export const listWatchlistLabels = async (
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+  options?: Parameters<typeof http>[1],
+): Promise<LabelPage> => {
+  return http<LabelPage>(getListWatchlistLabelsUrl(watchlistId, params), {
+    ...options,
+    method: 'GET',
+  })
+}
+
+export const getListWatchlistLabelsQueryKey = (
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+) => {
+  return [
+    `/api/v1/watchlists/${watchlistId}/labels`,
+    ...(params ? [params] : []),
+  ] as const
+}
+
+export const getListWatchlistLabelsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listWatchlistLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistLabels>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {}
+
+  const queryKey =
+    queryOptions?.queryKey ??
+    getListWatchlistLabelsQueryKey(watchlistId, params)
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listWatchlistLabels>>
+  > = ({ signal }) =>
+    listWatchlistLabels(watchlistId, params, { signal, ...requestOptions })
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: watchlistId !== null && watchlistId !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listWatchlistLabels>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListWatchlistLabelsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listWatchlistLabels>>
+>
+export type ListWatchlistLabelsQueryError = ErrorType<ErrorResponse>
+
+/**
+ * The watchlist's labels in alphabetical order.
+ * @summary List Watchlist Labels
+ */
+export function useListWatchlistLabels<
+  TData = Awaited<ReturnType<typeof listWatchlistLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params: undefined | ListWatchlistLabelsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistLabels>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatchlistLabels>>,
+          TError,
+          Awaited<ReturnType<typeof listWatchlistLabels>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * The watchlist's labels in alphabetical order.
+ * @summary List Watchlist Labels
+ */
+export function useListWatchlistLabels<
+  TData = Awaited<ReturnType<typeof listWatchlistLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistLabels>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listWatchlistLabels>>,
+          TError,
+          Awaited<ReturnType<typeof listWatchlistLabels>>
+        >,
+        'initialData'
+      >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * The watchlist's labels in alphabetical order.
+ * @summary List Watchlist Labels
+ */
+export function useListWatchlistLabels<
+  TData = Awaited<ReturnType<typeof listWatchlistLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistLabels>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+}
+/**
+ * The watchlist's labels in alphabetical order.
+ * @summary List Watchlist Labels
+ */
+export function useListWatchlistLabels<
+  TData = Awaited<ReturnType<typeof listWatchlistLabels>>,
+  TError = ErrorType<ErrorResponse>,
+>(
+  watchlistId: string,
+  params?: ListWatchlistLabelsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listWatchlistLabels>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>
+} {
+  const queryOptions = getListWatchlistLabelsQueryOptions(
+    watchlistId,
+    params,
+    options,
+  )
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> }
+
+  return withQueryKey(query, queryOptions.queryKey)
+}
+
+export const getCreateWatchlistLabelUrl = (watchlistId: string) => {
+  return `/api/v1/watchlists/${watchlistId}/labels`
+}
+
+/**
+ * Add a label to the watchlist (any member). Names are unique ignoring letter case.
+ * @summary Create Watchlist Label
+ */
+export const createWatchlistLabel = async (
+  watchlistId: string,
+  labelCreate: LabelCreate,
+  options?: Parameters<typeof http>[1],
+): Promise<LabelResponse> => {
+  return http<LabelResponse>(getCreateWatchlistLabelUrl(watchlistId), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(labelCreate),
+  })
+}
+
+export const getCreateWatchlistLabelMutationKey = () =>
+  ['createWatchlistLabel'] as const
+
+export const getCreateWatchlistLabelMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createWatchlistLabel>>,
+    TError,
+    CreateWatchlistLabelMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createWatchlistLabel>>,
+  TError,
+  CreateWatchlistLabelMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateWatchlistLabelMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createWatchlistLabel>>,
+    CreateWatchlistLabelMutationVariables
+  > = (props) => {
+    const { watchlistId, data } = props ?? {}
+
+    return createWatchlistLabel(watchlistId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type CreateWatchlistLabelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createWatchlistLabel>>
+>
+export type CreateWatchlistLabelMutationBody = LabelCreate
+export type CreateWatchlistLabelMutationError = ErrorType<ErrorResponse>
+export type CreateWatchlistLabelMutationVariables = {
+  watchlistId: string
+  data: LabelCreate
+}
+
+/**
+ * Add a label to the watchlist (any member). Names are unique ignoring letter case.
+ * @summary Create Watchlist Label
+ */
+export const useCreateWatchlistLabel = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createWatchlistLabel>>,
+      TError,
+      CreateWatchlistLabelMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createWatchlistLabel>>,
+  TError,
+  CreateWatchlistLabelMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getCreateWatchlistLabelMutationOptions(options),
+    queryClient,
+  )
+}
+
+export const getUpdateLabelUrl = (labelId: string) => {
+  return `/api/v1/labels/${labelId}`
+}
+
+/**
+ * Rename a label or change its colour (any member).
+ * @summary Update Watchlist Label
+ */
+export const updateLabel = async (
+  labelId: string,
+  labelUpdate: LabelUpdate,
+  options?: Parameters<typeof http>[1],
+): Promise<LabelResponse> => {
+  return http<LabelResponse>(getUpdateLabelUrl(labelId), {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(labelUpdate),
+  })
+}
+
+export const getUpdateLabelMutationKey = () => ['updateLabel'] as const
+
+export const getUpdateLabelMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateLabel>>,
+    TError,
+    UpdateLabelMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateLabel>>,
+  TError,
+  UpdateLabelMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateLabelMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateLabel>>,
+    UpdateLabelMutationVariables
+  > = (props) => {
+    const { labelId, data } = props ?? {}
+
+    return updateLabel(labelId, data, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type UpdateLabelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateLabel>>
+>
+export type UpdateLabelMutationBody = LabelUpdate
+export type UpdateLabelMutationError = ErrorType<ErrorResponse>
+export type UpdateLabelMutationVariables = {
+  labelId: string
+  data: LabelUpdate
+}
+
+/**
+ * Rename a label or change its colour (any member).
+ * @summary Update Watchlist Label
+ */
+export const useUpdateLabel = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateLabel>>,
+      TError,
+      UpdateLabelMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateLabel>>,
+  TError,
+  UpdateLabelMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateLabelMutationOptions(options), queryClient)
+}
+
+export const getDeleteLabelUrl = (labelId: string) => {
+  return `/api/v1/labels/${labelId}`
+}
+
+/**
+ * Delete a label; it is taken off every entry (any member).
+ * @summary Delete Watchlist Label
+ */
+export const deleteLabel = async (
+  labelId: string,
+  options?: Parameters<typeof http>[1],
+): Promise<void> => {
+  return http<void>(getDeleteLabelUrl(labelId), {
+    ...options,
+    method: 'DELETE',
+  })
+}
+
+export const getDeleteLabelMutationKey = () => ['deleteLabel'] as const
+
+export const getDeleteLabelMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteLabel>>,
+    TError,
+    DeleteLabelMutationVariables,
+    TContext
+  >
+  request?: SecondParameter<typeof http>
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteLabel>>,
+  TError,
+  DeleteLabelMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteLabelMutationKey()
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined }
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteLabel>>,
+    DeleteLabelMutationVariables
+  > = (props) => {
+    const { labelId } = props ?? {}
+
+    return deleteLabel(labelId, requestOptions)
+  }
+
+  return { mutationFn, ...mutationOptions }
+}
+
+export type DeleteLabelMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteLabel>>
+>
+
+export type DeleteLabelMutationError = ErrorType<ErrorResponse>
+export type DeleteLabelMutationVariables = { labelId: string }
+
+/**
+ * Delete a label; it is taken off every entry (any member).
+ * @summary Delete Watchlist Label
+ */
+export const useDeleteLabel = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteLabel>>,
+      TError,
+      DeleteLabelMutationVariables,
+      TContext
+    >
+    request?: SecondParameter<typeof http>
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteLabel>>,
+  TError,
+  DeleteLabelMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteLabelMutationOptions(options), queryClient)
 }
