@@ -8,6 +8,8 @@ import { OnboardingRoute } from '@/pages/OnboardingPage'
 import { PlaceholderPage } from '@/pages/PlaceholderPage'
 import { PrivacyPage } from '@/pages/PrivacyPage'
 import { ProfilePage } from '@/pages/ProfilePage'
+import { WatchlistPage } from '@/watchlist/WatchlistPage'
+import { WatchlistsPage } from '@/watchlist/WatchlistsPage'
 
 export const routes: RouteObject[] = [
   // Open to everyone.
@@ -22,10 +24,8 @@ export const routes: RouteObject[] = [
         element: <AppLayout />,
         children: [
           { index: true, element: <HomePage /> },
-          {
-            path: 'watchlist',
-            element: <PlaceholderPage titleKey="sections.watchlist.title" />,
-          },
+          { path: 'watchlist', element: <WatchlistsPage /> },
+          { path: 'watchlist/:watchlistId', element: <WatchlistPage /> },
           {
             path: 'workouts',
             element: <PlaceholderPage titleKey="sections.workouts.title" />,

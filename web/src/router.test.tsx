@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import i18n from '@/i18n'
 import { demoUser, fakeApi } from '@/test/fakeApi'
+import { fakeWatchlists } from '@/test/fakeWatchlists'
 import { renderRoute } from '@/test/render'
 
 afterEach(() => {
@@ -70,14 +71,14 @@ describe('pages and navigation of a signed-in user', () => {
   })
 
   it('opens a section from its home card', async () => {
-    fakeApi(demoUser())
+    fakeApi(demoUser(), fakeWatchlists([]))
     const user = userEvent.setup()
     renderRoute('/')
     await user.click(
       await screen.findByText('Movies, series and anime to watch together.'),
     )
     expect(
-      screen.getByRole('heading', { name: 'Watchlist' }),
+      await screen.findByRole('heading', { name: 'Watchlist' }),
     ).toBeInTheDocument()
   })
 

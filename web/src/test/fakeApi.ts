@@ -22,7 +22,7 @@ export function demoUser(changes: Partial<UserResponse> = {}): UserResponse {
   }
 }
 
-function json(status: number, body: unknown): Response {
+export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -38,11 +38,18 @@ export interface ApiCall {
   body: unknown
 }
 
+/** Answers a request another fake backend handles, or undefined to pass it on. */
+export type FakeRoutes = (call: ApiCall) => Response | undefined
+
 /**
- * Replaces fetch with a tiny in-memory backend for the profile endpoints.
- * `user: null` means nobody is signed in. Returns the requests the page made.
+ * Replaces fetch with a tiny in-memory backend for the profile endpoints, plus any
+ * `routes` (for example a section's endpoints). `user: null` means nobody is signed in.
+ * Returns the requests the page made.
  */
-export function fakeApi(user: UserResponse | null): ApiCall[] {
+export function fakeApi(
+  user: UserResponse | null,
+  routes?: FakeRoutes,
+): ApiCall[] {
   const calls: ApiCall[] = []
   let current = user
   vi.stubGlobal(
@@ -132,6 +139,10 @@ export function fakeApi(user: UserResponse | null): ApiCall[] {
       }
       if (path === '/api/v1/auth/me') {
         return json(200, current)
+      }
+      const answer = routes?.({ method, path, body })
+      if (answer) {
+        return answer
       }
       return json(404, { error: { code: 'not_found' } })
     }),
