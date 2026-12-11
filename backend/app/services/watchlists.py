@@ -38,7 +38,7 @@ def get_membership(
     return session.get(WatchlistMember, (watchlist_id, user_id))
 
 
-def _member_count(session: Session, watchlist_id: uuid.UUID) -> int:
+def member_count(session: Session, watchlist_id: uuid.UUID) -> int:
     return (
         session.scalar(
             select(func.count())
@@ -51,7 +51,7 @@ def _member_count(session: Session, watchlist_id: uuid.UUID) -> int:
 
 def view_of(session: Session, membership: WatchlistMember) -> WatchlistView:
     return WatchlistView(
-        membership.watchlist, membership.role, _member_count(session, membership.watchlist_id)
+        membership.watchlist, membership.role, member_count(session, membership.watchlist_id)
     )
 
 
@@ -154,7 +154,7 @@ def list_members(
         .offset(offset)
     ).all()
     members = [(membership, user) for membership, user in rows]
-    return members, _member_count(session, watchlist_id)
+    return members, member_count(session, watchlist_id)
 
 
 def transfer_ownership(

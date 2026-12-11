@@ -56,6 +56,12 @@ class Settings(BaseSettings):
     # Per-user limits: generous for real use, they stop runaway clients and abuse.
     # Watchlists one person may own.
     max_watchlists_per_owner: int = Field(default=50, ge=1)
+    # People in one watchlist, owner included.
+    max_watchlist_members: int = Field(default=50, ge=1)
+    # Unused, unexpired invites of one watchlist at a time.
+    max_open_invites_per_watchlist: int = Field(default=20, ge=1)
+    # How long an invite link works.
+    invite_lifetime_days: int = Field(default=7, ge=1, le=90)
     # Rate limits ("<count>/<number><s|m|h|d>"); a request over one answers 429.
     # Google sign-in per client address; one attempt makes two requests (start, callback).
     rate_limit_sign_in: RateLimit = Limit(30, timedelta(minutes=15))
@@ -63,6 +69,8 @@ class Settings(BaseSettings):
     rate_limit_uploads: RateLimit = Limit(20, timedelta(hours=1))
     # Nickname availability checks per user (the site checks while the user types).
     rate_limit_username_checks: RateLimit = Limit(60, timedelta(minutes=1))
+    # Invites created per user.
+    rate_limit_invites: RateLimit = Limit(30, timedelta(hours=1))
 
     @field_validator("secret_key", "google_client_id", "google_client_secret", mode="before")
     @classmethod
